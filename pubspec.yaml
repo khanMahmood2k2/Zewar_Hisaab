@@ -1,0 +1,42 @@
+name: zewar_hisaab
+description: Check your jewellery bill before you pay.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  google_mobile_ads: ^9.3.0
+  http: ^1.2.2
+  image_picker: ^1.1.2
+  in_app_purchase: ^3.2.0
+  pocketbase: ^0.18.1
+  shared_preferences: ^2.2.3
+
+  material_ui: any
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  image_path: "assets/branding/icon.png"
+  adaptive_icon_background: "#6D1A36"
+  adaptive_icon_foreground: "assets/branding/icon_foreground.png"
+  adaptive_icon_monochrome: "assets/branding/icon_monochrome.png"
+  min_sdk_android: 21
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/branding/logo_mark.png

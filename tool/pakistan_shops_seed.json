@@ -1,0 +1,722 @@
+[
+  {
+    "name": "Afzal Jeweler",
+    "city": "Lahore",
+    "address": "SARAFA BAZAAR, Lahore",
+    "latitude": 31.582831,
+    "longitude": 74.318422,
+    "phone": "+924237669216"
+  },
+  {
+    "name": "ARSHAD JEWELER",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.50984,
+    "longitude": 74.343496,
+    "phone": "+924235715150"
+  },
+  {
+    "name": "Damas Jewelry",
+    "city": "Lahore",
+    "address": "MM Alam Road, Lahore",
+    "latitude": 31.511161,
+    "longitude": 74.350467,
+    "phone": ""
+  },
+  {
+    "name": "Khalid Shehzad Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.386617,
+    "longitude": 74.190894,
+    "phone": ""
+  },
+  {
+    "name": "Dubai Fashion Jewellers",
+    "city": "Lahore",
+    "address": "Bahria Town Main Boulevard, Lahore",
+    "latitude": 31.375277,
+    "longitude": 74.18674,
+    "phone": ""
+  },
+  {
+    "name": "Mahmood Jewellers",
+    "city": "Lahore",
+    "address": "Bahria Town Main Boulevard, Lahore",
+    "latitude": 31.37574,
+    "longitude": 74.186723,
+    "phone": ""
+  },
+  {
+    "name": "Malik Awan Jewellers",
+    "city": "Lahore",
+    "address": "Bahria Town Main Boulevard, Lahore",
+    "latitude": 31.376626,
+    "longitude": 74.187215,
+    "phone": ""
+  },
+  {
+    "name": "HS Jewellers",
+    "city": "Lahore",
+    "address": "Bahria Town Main Boulevard, Lahore",
+    "latitude": 31.376812,
+    "longitude": 74.187186,
+    "phone": ""
+  },
+  {
+    "name": "Aslam Gems & Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.377586,
+    "longitude": 74.186875,
+    "phone": ""
+  },
+  {
+    "name": "Madina Jewellers",
+    "city": "Lahore",
+    "address": "Shop No. 16, G- Crystal Tower, Liberty Market Lahore.",
+    "latitude": 31.509169,
+    "longitude": 74.345486,
+    "phone": "0321-4846512, 0321-4801299"
+  },
+  {
+    "name": "Elvanur Jewels",
+    "city": "Lahore",
+    "address": "Shop 28, Dupatta Gali, Lahore",
+    "latitude": 31.509792,
+    "longitude": 74.346768,
+    "phone": "0348-0262276"
+  },
+  {
+    "name": "MEEMO'S Accessories",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.484001,
+    "longitude": 74.394965,
+    "phone": ""
+  },
+  {
+    "name": "Mahfooz Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.50182,
+    "longitude": 74.366959,
+    "phone": ""
+  },
+  {
+    "name": "HM Jeweller",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.533047,
+    "longitude": 74.320353,
+    "phone": ""
+  },
+  {
+    "name": "Haroon Ashraf Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493948,
+    "longitude": 74.375139,
+    "phone": ""
+  },
+  {
+    "name": "Decent Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493392,
+    "longitude": 74.375676,
+    "phone": ""
+  },
+  {
+    "name": "Musa Gold Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.488954,
+    "longitude": 74.379353,
+    "phone": "0321-1426330, 0325-0666645"
+  },
+  {
+    "name": "SUNAR",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494248,
+    "longitude": 74.374978,
+    "phone": "042-36626002"
+  },
+  {
+    "name": "Mahfooz Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493727,
+    "longitude": 74.375397,
+    "phone": ""
+  },
+  {
+    "name": "Doha Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494202,
+    "longitude": 74.374999,
+    "phone": ""
+  },
+  {
+    "name": "Sehal Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493333,
+    "longitude": 74.375735,
+    "phone": ""
+  },
+  {
+    "name": "Ahsani Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.49379,
+    "longitude": 74.375316,
+    "phone": ""
+  },
+  {
+    "name": "Ramzan Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.492519,
+    "longitude": 74.376387,
+    "phone": ""
+  },
+  {
+    "name": "Jannat Jewellers",
+    "city": "Lahore",
+    "address": "DHA Main Boulevard, Lahore",
+    "latitude": 31.49316,
+    "longitude": 74.375894,
+    "phone": "+92 317 4942178"
+  },
+  {
+    "name": "Bismillah Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494073,
+    "longitude": 74.375125,
+    "phone": ""
+  },
+  {
+    "name": "Gold Designer Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494044,
+    "longitude": 74.375154,
+    "phone": ""
+  },
+  {
+    "name": "Gold Sani Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494098,
+    "longitude": 74.3751,
+    "phone": ""
+  },
+  {
+    "name": "Sitara Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494123,
+    "longitude": 74.375073,
+    "phone": ""
+  },
+  {
+    "name": "Yousaf Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493359,
+    "longitude": 74.375708,
+    "phone": ""
+  },
+  {
+    "name": "Golden Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.489737,
+    "longitude": 74.378677,
+    "phone": ""
+  },
+  {
+    "name": "Gold Smith Jewellery & Watches",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.494175,
+    "longitude": 74.375024,
+    "phone": ""
+  },
+  {
+    "name": "Royal Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.489714,
+    "longitude": 74.378698,
+    "phone": ""
+  },
+  {
+    "name": "Gold Hassan Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.488751,
+    "longitude": 74.379515,
+    "phone": ""
+  },
+  {
+    "name": "Diamonds Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493969,
+    "longitude": 74.375117,
+    "phone": ""
+  },
+  {
+    "name": "Al-Maroof Jeweller's",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.487027,
+    "longitude": 74.381393,
+    "phone": ""
+  },
+  {
+    "name": "Faisal Jeweller",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.488479,
+    "longitude": 74.379695,
+    "phone": "0321-7867865"
+  },
+  {
+    "name": "Prince Jeweller",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.48878,
+    "longitude": 74.379492,
+    "phone": ""
+  },
+  {
+    "name": "Sitara Gold & Diamonds",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493811,
+    "longitude": 74.375295,
+    "phone": ""
+  },
+  {
+    "name": "Ali Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493529,
+    "longitude": 74.375545,
+    "phone": ""
+  },
+  {
+    "name": "Akram Sharif Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.493921,
+    "longitude": 74.37517,
+    "phone": "0321-8878896, 0300-4096572"
+  },
+  {
+    "name": "Ruby Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.492482,
+    "longitude": 74.376431,
+    "phone": ""
+  },
+  {
+    "name": "Umar Jewellers",
+    "city": "Lahore",
+    "address": "Lahore",
+    "latitude": 31.488803,
+    "longitude": 74.379471,
+    "phone": ""
+  },
+  {
+    "name": "Ar- Rahim Jewellers",
+    "city": "Islamabad",
+    "address": "Murree Road, Islamabad",
+    "latitude": 33.625438,
+    "longitude": 73.068636,
+    "phone": ""
+  },
+  {
+    "name": "Madras Jewellers",
+    "city": "Islamabad",
+    "address": "Murree Road, Islamabad",
+    "latitude": 33.625837,
+    "longitude": 73.068867,
+    "phone": ""
+  },
+  {
+    "name": "Golden Jewellers",
+    "city": "Islamabad",
+    "address": "Murree Road, Islamabad",
+    "latitude": 33.625231,
+    "longitude": 73.068496,
+    "phone": ""
+  },
+  {
+    "name": "Usman Jewellers",
+    "city": "Islamabad",
+    "address": "Murree Road, Islamabad",
+    "latitude": 33.625149,
+    "longitude": 73.068453,
+    "phone": ""
+  },
+  {
+    "name": "Patiala Jewellers",
+    "city": "Islamabad",
+    "address": "Murree Road, Islamabad",
+    "latitude": 33.625094,
+    "longitude": 73.068408,
+    "phone": ""
+  },
+  {
+    "name": "taxila jewlers",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.616498,
+    "longitude": 73.057446,
+    "phone": ""
+  },
+  {
+    "name": "gilgat jewlery",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.6166,
+    "longitude": 73.057242,
+    "phone": ""
+  },
+  {
+    "name": "dulhan jewlery",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.616548,
+    "longitude": 73.057298,
+    "phone": ""
+  },
+  {
+    "name": "New Hamza Jewellers 051 5773509",
+    "city": "Islamabad",
+    "address": "T-759, Old Fort, Sarafa Bazar, Islamabad",
+    "latitude": 33.616637,
+    "longitude": 73.057899,
+    "phone": "0092515773509"
+  },
+  {
+    "name": "Safa Jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.61709,
+    "longitude": 73.058941,
+    "phone": ""
+  },
+  {
+    "name": "Sadam Khan Jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.617096,
+    "longitude": 73.058966,
+    "phone": ""
+  },
+  {
+    "name": "Nawaz Gold",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.617114,
+    "longitude": 73.059057,
+    "phone": ""
+  },
+  {
+    "name": "Hameed Jewellers",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617126,
+    "longitude": 73.059091,
+    "phone": ""
+  },
+  {
+    "name": "Qasim Jewellers",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617132,
+    "longitude": 73.059124,
+    "phone": ""
+  },
+  {
+    "name": "Kashish Jewellers",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617141,
+    "longitude": 73.05926,
+    "phone": ""
+  },
+  {
+    "name": "Nusrat Jewellers",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617136,
+    "longitude": 73.059199,
+    "phone": ""
+  },
+  {
+    "name": "Dubai Gold",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617138,
+    "longitude": 73.059226,
+    "phone": ""
+  },
+  {
+    "name": "Menika Mines",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.720708,
+    "longitude": 73.056172,
+    "phone": ""
+  },
+  {
+    "name": "saj jewllers",
+    "city": "Islamabad",
+    "address": "اسٹریٹ 8, Islamabad",
+    "latitude": 33.586666,
+    "longitude": 73.087475,
+    "phone": ""
+  },
+  {
+    "name": "Gold Vault",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.721338,
+    "longitude": 73.05856,
+    "phone": ""
+  },
+  {
+    "name": "Kef Diamonds",
+    "city": "Islamabad",
+    "address": "Shop 10, Plot 15, Jinnah Super Market, F7 Markaz, Bhitai Road, Islamabad",
+    "latitude": 33.718736,
+    "longitude": 73.054459,
+    "phone": "+92518744464"
+  },
+  {
+    "name": "Sarfaraz Jeweler",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.617525,
+    "longitude": 73.060297,
+    "phone": ""
+  },
+  {
+    "name": "Mughal Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616593,
+    "longitude": 73.057576,
+    "phone": ""
+  },
+  {
+    "name": "Patiala Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616612,
+    "longitude": 73.057659,
+    "phone": ""
+  },
+  {
+    "name": "Gold Star Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616626,
+    "longitude": 73.057743,
+    "phone": ""
+  },
+  {
+    "name": "Al Kuwait Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616639,
+    "longitude": 73.057801,
+    "phone": ""
+  },
+  {
+    "name": "Al Noor Jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616681,
+    "longitude": 73.057897,
+    "phone": ""
+  },
+  {
+    "name": "Al Khyber Jewels",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616716,
+    "longitude": 73.058098,
+    "phone": ""
+  },
+  {
+    "name": "Khyber Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616725,
+    "longitude": 73.058139,
+    "phone": ""
+  },
+  {
+    "name": "Hamdard Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.61674,
+    "longitude": 73.058183,
+    "phone": ""
+  },
+  {
+    "name": "National Jewelers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616812,
+    "longitude": 73.05834,
+    "phone": ""
+  },
+  {
+    "name": "hajveri jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616711,
+    "longitude": 73.057569,
+    "phone": ""
+  },
+  {
+    "name": "rehan jewellers of kashmir",
+    "city": "Islamabad",
+    "address": "Islamabad",
+    "latitude": 33.616822,
+    "longitude": 73.057919,
+    "phone": ""
+  },
+  {
+    "name": "madina jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616915,
+    "longitude": 73.058404,
+    "phone": ""
+  },
+  {
+    "name": "saeed jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616965,
+    "longitude": 73.058513,
+    "phone": ""
+  },
+  {
+    "name": "saeein jewellers",
+    "city": "Islamabad",
+    "address": "Sarafa Bazar, Islamabad",
+    "latitude": 33.616957,
+    "longitude": 73.058549,
+    "phone": ""
+  },
+  {
+    "name": "Kangan Jewellers & Gold Laboratory",
+    "city": "Rawalpindi",
+    "address": "Lower Ground Floor, Ahmad Arcade, Main PWD Rd, Rawalpindi",
+    "latitude": 33.567413,
+    "longitude": 73.134943,
+    "phone": "03205082670"
+  },
+  {
+    "name": "585 Gold",
+    "city": "Rawalpindi",
+    "address": "Rawalpindi",
+    "latitude": 33.567701,
+    "longitude": 73.023002,
+    "phone": ""
+  },
+  {
+    "name": "Usama Younas Jewellers",
+    "city": "Faisalabad",
+    "address": "Satiana road, Faisalabad",
+    "latitude": 31.408706,
+    "longitude": 73.097595,
+    "phone": ""
+  },
+  {
+    "name": "Ikram Jewellers",
+    "city": "Faisalabad",
+    "address": "Faisalabad",
+    "latitude": 31.408017,
+    "longitude": 73.098018,
+    "phone": ""
+  },
+  {
+    "name": "Farzand Ali Jewellers",
+    "city": "Faisalabad",
+    "address": "P-138, ریل بازار, Faisalabad",
+    "latitude": 31.418852,
+    "longitude": 73.083712,
+    "phone": "+923106473200"
+  },
+  {
+    "name": "Iqbal Watch",
+    "city": "Multan",
+    "address": "shop 13 left, inside Haram Gate, Multan",
+    "latitude": 30.190498,
+    "longitude": 71.469667,
+    "phone": "0614542597"
+  },
+  {
+    "name": "ندر شہر بازار",
+    "city": "Peshawar",
+    "address": "Peshawar",
+    "latitude": 34.0104,
+    "longitude": 71.572779,
+    "phone": ""
+  },
+  {
+    "name": "Jewellery Shop",
+    "city": "Peshawar",
+    "address": "ندر شہر بازار, Peshawar",
+    "latitude": 34.010398,
+    "longitude": 71.571692,
+    "phone": ""
+  },
+  {
+    "name": "Haji Saad Ullah Sami Ullah Jewellers",
+    "city": "Peshawar",
+    "address": "Peshawar",
+    "latitude": 34.010324,
+    "longitude": 71.57346,
+    "phone": ""
+  },
+  {
+    "name": "Tayyab Jewellers QTA",
+    "city": "Quetta",
+    "address": "Liaquat Bazar, Quetta",
+    "latitude": 30.191804,
+    "longitude": 67.014372,
+    "phone": ""
+  },
+  {
+    "name": "Sohnaar Market",
+    "city": "Quetta",
+    "address": "Abdul Sattar Road, Quetta",
+    "latitude": 30.192469,
+    "longitude": 67.015803,
+    "phone": ""
+  },
+  {
+    "name": "Madras Jewelers",
+    "city": "Hyderabad",
+    "address": "F-7, Hyderabad",
+    "latitude": 25.360526,
+    "longitude": 68.360314,
+    "phone": ""
+  }
+]
