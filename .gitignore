@@ -6,3 +6,11 @@ build/
 pubspec.lock
 pb_data/
 .env
+android/key.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+__pycache__/
+# Widget Preview related
+.widget_preview/

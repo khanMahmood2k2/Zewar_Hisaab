@@ -4,7 +4,10 @@ import '../../core/units.dart';
 import '../../data/bill_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/bill.dart';
+import '../../models/scanned_bill_data.dart';
+import '../../services/bill_scan_service.dart';
 import '../../services/pocketbase_service.dart';
+import '../../theme/app_colors.dart';
 
 class BillCheckScreen extends StatefulWidget {
   const BillCheckScreen({super.key});
@@ -27,6 +30,8 @@ class _BillCheckScreenState extends State<BillCheckScreen> {
   bool _fetchingRate = false;
   GoldRateSnapshot? _rateSnapshot;
   bool _rateFetchFailed = false;
+  String? _scanNote;
+  bool _scanSucceeded = false;
 
   @override
   void initState() {
@@ -54,6 +59,9 @@ class _BillCheckScreenState extends State<BillCheckScreen> {
 
   double _n(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
 
+  String _fmtNum(double v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toString();
+
   Future<void> _fetchRate({bool silent = false}) async {
     setState(() {
       _fetchingRate = true;
@@ -73,6 +81,54 @@ class _BillCheckScreenState extends State<BillCheckScreen> {
         _rateFetchFailed = true;
       }
     });
+  }
+
+  Future<void> _scanBill() async {
+    final s = AppStrings.of(context);
+    try {
+      final scanned = await BillScanService.instance.pickAndScan(context);
+      if (scanned == null || !mounted) return;
+      _applyScan(scanned);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.scanSuccessBanner)),
+      );
+    } on BillScanException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
+  void _applyScan(ScannedBillData d) {
+    if (d.shopName != null) _shopName.text = d.shopName!;
+    final weight = d.resolvedWeight;
+    if (weight != null) {
+      _tola.text = _fmtNum(weight.tola);
+      _masha.text = _fmtNum(weight.masha);
+      _ratti.text = _fmtNum(weight.ratti);
+    }
+    if (d.karat != null) _karat = d.karat!;
+    if (d.ratePerTola24k != null) {
+      _rate.text = d.ratePerTola24k!.round().toString();
+    }
+    final makingPct = d.resolvedMakingPercent(
+      fallbackGrams: Units.toGrams(
+        tola: _n(_tola),
+        masha: _n(_masha),
+        ratti: _n(_ratti),
+      ),
+      fallbackKarat: _karat,
+      fallbackRate24k: _n(_rate),
+    );
+    if (makingPct != null) _making.text = _fmtNum(makingPct);
+    if (d.wastagePercent != null) _wastage.text = _fmtNum(d.wastagePercent!);
+    if (d.stonesCost != null) _stones.text = d.stonesCost!.round().toString();
+    if (d.shopTotal != null) _shop.text = d.shopTotal!.round().toString();
+
+    _scanSucceeded = true;
+    _scanNote = d.notes;
+    _calculate();
   }
 
   void _calculate() {
@@ -153,6 +209,7 @@ class _BillCheckScreenState extends State<BillCheckScreen> {
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final r = _result;
     String? rateHelper;
     if (_rateSnapshot != null) {
@@ -166,6 +223,85 @@ class _BillCheckScreenState extends State<BillCheckScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(s.checkBillTitle)),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        // Photo / PDF bill scanner card
+        Card(
+          color: scheme.secondaryContainer,
+          margin: const EdgeInsets.only(bottom: 14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: _scanBill,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.gold.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.document_scanner_outlined,
+                      color: AppColors.goldDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.scanBillTitle,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(color: scheme.onSecondaryContainer),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          s.scanBillSub,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSecondaryContainer),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.upload_file_outlined),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_scanSucceeded)
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border:
+                  Border.all(color: AppColors.success.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.scanSuccessBanner,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (_scanNote != null) ...[
+                  const SizedBox(height: 4),
+                  Text(_scanNote!, style: const TextStyle(fontSize: 12)),
+                ],
+              ],
+            ),
+          ),
         _field(s.shopNameOptional, _shopName, keyboardType: TextInputType.text),
         Row(children: [
           Expanded(child: _field(s.tola, _tola)),

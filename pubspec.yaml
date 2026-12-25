@@ -21,6 +21,7 @@ dependencies:
   material_ui: any
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
+  file_picker: ^13.6.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

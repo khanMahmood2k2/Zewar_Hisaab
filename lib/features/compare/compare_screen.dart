@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/bill_calculator.dart';
 import '../../core/units.dart';
 import '../../l10n/app_strings.dart';
+import '../../models/scanned_bill_data.dart';
+import '../../services/bill_scan_service.dart';
 import '../../services/pocketbase_service.dart';
 
 class CompareScreen extends StatefulWidget {
@@ -33,6 +35,8 @@ class _CompareScreenState extends State<CompareScreen> {
   bool _fetchingRate = false;
   GoldRateSnapshot? _rateSnapshot;
   bool _rateFetchFailed = false;
+  String? _scanNoteA;
+  String? _scanNoteB;
 
   @override
   void initState() {
@@ -64,6 +68,9 @@ class _CompareScreenState extends State<CompareScreen> {
 
   double _n(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
 
+  String _fmtNum(double v) =>
+      v == v.roundToDouble() ? v.round().toString() : v.toString();
+
   Future<void> _loadRate({bool silent = false}) async {
     setState(() {
       _fetchingRate = true;
@@ -83,6 +90,72 @@ class _CompareScreenState extends State<CompareScreen> {
         _rateFetchFailed = true;
       }
     });
+  }
+
+  Future<void> _scanQuote({required bool isFirst}) async {
+    final s = AppStrings.of(context);
+    try {
+      final scanned = await BillScanService.instance.pickAndScan(context);
+      if (scanned == null || !mounted) return;
+      _applyScannedQuote(scanned, isFirst: isFirst);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.scanQuoteSuccessMsg)),
+      );
+    } on BillScanException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    }
+  }
+
+  void _applyScannedQuote(ScannedBillData d, {required bool isFirst}) {
+    final nameCtrl = isFirst ? _nameA : _nameB;
+    final rateCtrl = isFirst ? _rateA : _rateB;
+    final makingCtrl = isFirst ? _makingA : _makingB;
+    final wastageCtrl = isFirst ? _wastageA : _wastageB;
+    final stonesCtrl = isFirst ? _stonesA : _stonesB;
+
+    // Update piece weight & karat from the first quote (or when karat/weight is present).
+    final weight = d.resolvedWeight;
+    if (weight != null && (isFirst || _n(_tola) == 0)) {
+      _tola.text = _fmtNum(weight.tola);
+      _masha.text = _fmtNum(weight.masha);
+      _ratti.text = _fmtNum(weight.ratti);
+    }
+    if (d.karat != null && isFirst) _karat = d.karat!;
+
+    if (d.shopName != null) nameCtrl.text = d.shopName!;
+    if (d.ratePerTola24k != null) {
+      rateCtrl.text = d.ratePerTola24k!.round().toString();
+    }
+    final makingPct = d.resolvedMakingPercent(
+      fallbackGrams: Units.toGrams(
+        tola: _n(_tola),
+        masha: _n(_masha),
+        ratti: _n(_ratti),
+      ),
+      fallbackKarat: _karat,
+      fallbackRate24k: _n(rateCtrl),
+    );
+    if (makingPct != null) makingCtrl.text = _fmtNum(makingPct);
+    if (d.wastagePercent != null) {
+      wastageCtrl.text = _fmtNum(d.wastagePercent!);
+    }
+    if (d.stonesCost != null) stonesCtrl.text = d.stonesCost!.round().toString();
+
+    if (isFirst) {
+      _scanNoteA = d.notes;
+    } else {
+      _scanNoteB = d.notes;
+    }
+
+    // Auto-compare immediately once both quotes have a 24K rate.
+    if (_n(_rateA) > 0 && _n(_rateB) > 0) {
+      _compare();
+    } else {
+      setState(() {});
+    }
   }
 
   void _compare() {
@@ -129,6 +202,8 @@ class _CompareScreenState extends State<CompareScreen> {
     required TextEditingController making,
     required TextEditingController wastage,
     required TextEditingController stones,
+    required VoidCallback onScan,
+    String? scanNote,
   }) =>
       Card(
         margin: const EdgeInsets.only(bottom: 12),
@@ -137,8 +212,35 @@ class _CompareScreenState extends State<CompareScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(heading, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      heading,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: onScan,
+                    icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                    label: Text(
+                      s.scanQuoteButton,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                ],
+              ),
+              if (scanNote != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  scanNote,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: 8),
               TextField(
                 controller: name,
                 decoration: InputDecoration(
@@ -290,6 +392,8 @@ class _CompareScreenState extends State<CompareScreen> {
             making: _makingA,
             wastage: _wastageA,
             stones: _stonesA,
+            onScan: () => _scanQuote(isFirst: true),
+            scanNote: _scanNoteA,
           ),
           _shopCard(
             s: s,
@@ -300,6 +404,8 @@ class _CompareScreenState extends State<CompareScreen> {
             making: _makingB,
             wastage: _wastageB,
             stones: _stonesB,
+            onScan: () => _scanQuote(isFirst: false),
+            scanNote: _scanNoteB,
           ),
           FilledButton.icon(
             onPressed: _compare,

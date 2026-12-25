@@ -1,0 +1,17 @@
+# Exclude Flutter app sources, local DB, and secrets from the PocketBase Docker image.
+.env
+.dart_tool/
+build/
+android/
+lib/
+test/
+assets/
+pb_data/
+.widget_preview/
+*.apk
+*.aab
+*.jks
+*.keystore
+android/key.properties
+.idea/
+*.iml

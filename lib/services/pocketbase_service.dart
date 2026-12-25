@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
@@ -50,9 +51,11 @@ class PocketBaseService {
     if (_initialized) return;
     _initialized = true;
     final prefs = await SharedPreferences.getInstance();
-    final savedUrl = prefs.getString(_serverUrlKey)?.trim();
-    if (savedUrl != null && savedUrl.isNotEmpty) {
-      _currentUrl = savedUrl;
+    if (kDebugMode) {
+      final savedUrl = prefs.getString(_serverUrlKey)?.trim();
+      if (savedUrl != null && savedUrl.isNotEmpty) {
+        _currentUrl = savedUrl;
+      }
     }
     final store = AsyncAuthStore(
       save: (String data) async => prefs.setString(_authKey, data),
@@ -187,6 +190,9 @@ class PocketBaseService {
             updatedAt: data['updated_at'] is String
                 ? DateTime.tryParse(data['updated_at'] as String)
                 : DateTime.now(),
+            nextUpdateAt: data['next_update_at'] is String
+                ? DateTime.tryParse(data['next_update_at'] as String)
+                : PakistanRates.nextNoonPktUtc(DateTime.now()),
             fromCache: false,
           );
           await _cacheRates(prefs, result);
@@ -197,7 +203,9 @@ class PocketBaseService {
       // Fall through to direct collection / live market fetch.
     }
 
-    // 2. Check PocketBase `gold_rates` collection for an admin-published rate.
+    // 2. Check PocketBase `gold_rates` collection for a rate from the current
+    // 12:00 PM PKT cycle (ignore stale rates from before the latest noon rollover).
+    final lastNoon = PakistanRates.lastNoonPktUtc(DateTime.now());
     double? pbAdminRate;
     DateTime? pbUpdatedAt;
     try {
@@ -207,10 +215,11 @@ class PocketBaseService {
           .timeout(const Duration(seconds: 4));
       if (list.items.isNotEmpty) {
         final item = list.items.first;
-        pbAdminRate = (item.data['rate_24k'] as num).toDouble();
-        pbUpdatedAt = DateTime.tryParse(item.updated) ??
-            DateTime.tryParse(item.created) ??
-            DateTime.now();
+        final createdAt = DateTime.tryParse(item.created)?.toUtc();
+        if (createdAt != null && !createdAt.isBefore(lastNoon)) {
+          pbAdminRate = (item.data['rate_24k'] as num).toDouble();
+          pbUpdatedAt = DateTime.tryParse(item.updated) ?? createdAt;
+        }
       }
     } catch (_) {
       // PocketBase unreachable or empty.
@@ -225,6 +234,7 @@ class PocketBaseService {
         xauUsdPerOz: live?.xauUsdPerOz,
         usdToPkr: live?.usdToPkr,
         updatedAt: pbUpdatedAt ?? live?.updatedAt ?? DateTime.now(),
+        nextUpdateAt: PakistanRates.nextNoonPktUtc(DateTime.now()),
         source: 'pocketbase',
         fromCache: false,
       );

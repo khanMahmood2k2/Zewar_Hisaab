@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
@@ -15,7 +16,9 @@ import '../home/home_screen.dart';
 String formatPocketBaseError(Object e, AppStrings s) {
   if (e is ClientException) {
     if (e.statusCode == 0) {
-      return s.connectionErrorMsg(PocketBaseService.instance.serverUrl);
+      return kDebugMode
+          ? s.connectionErrorMsg(PocketBaseService.instance.serverUrl)
+          : s.releaseConnectionErrorMsg;
     }
     final data = e.response['data'];
     if (data is Map && data.isNotEmpty) {
@@ -31,7 +34,9 @@ String formatPocketBaseError(Object e, AppStrings s) {
     final msg = e.response['message']?.toString();
     if (msg != null && msg.isNotEmpty) return msg;
   }
-  return s.connectionErrorMsg(PocketBaseService.instance.serverUrl);
+  return kDebugMode
+      ? s.connectionErrorMsg(PocketBaseService.instance.serverUrl)
+      : s.releaseConnectionErrorMsg;
 }
 
 /// Shared dialog allowing users to point the app to their PocketBase server.
@@ -279,12 +284,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     children: [
                       Row(
                         children: [
-                          IconButton(
-                            tooltip: s.serverSettingsTitle,
-                            color: Colors.white,
-                            onPressed: () => showPocketBaseServerDialog(context),
-                            icon: const Icon(Icons.dns_outlined),
-                          ),
+                          if (kDebugMode)
+                            IconButton(
+                              tooltip: s.serverSettingsTitle,
+                              color: Colors.white,
+                              onPressed: () =>
+                                  showPocketBaseServerDialog(context),
+                              icon: const Icon(Icons.dns_outlined),
+                            ),
                           const Spacer(),
                           IconButton(
                             tooltip: s.themeToggleTooltip,

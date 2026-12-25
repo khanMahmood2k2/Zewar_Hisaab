@@ -265,6 +265,9 @@ class _RatesScreenState extends State<RatesScreen> {
                         Text(
                           '${s.updatedAtLabel}: ${_formatDateTime(r.updatedAt!)}',
                         ),
+                      Text(
+                        '${s.nextUpdateScheduleLabel}: ${s.nextUpdateScheduleValue}',
+                      ),
                       const SizedBox(height: 8),
                       Text(
                         s.localBazaarNote,

@@ -26,8 +26,8 @@ routerAdd("POST", "/api/chat", (e) => {
     "(1) Explain Pakistani gold jewellery bill terms simply (tola, masha, ratti, grams, 24K/22K/21K/18K karat, making charges / banwai / mazdoori, wastage, and kaat / resale deduction). " +
     "(2) Explain how to use the Zewar Hisaab app screens: " +
     "- Pakistan Gold Rates (home card): shows today's 24K, 22K, 21K, 18K gold and silver rates per tola, 10g, and 1g; tap the card for the full board or refresh for updates. " +
-    "- Check a bill: enter shop name (optional), weight (tola/masha/ratti), karat, 24K rate per tola (auto-filled when available), making %, wastage %, stones cost, and optional shop bill total; tap Check bill to see the breakdown and difference, then Save record. " +
-    "- Compare shops: enter one piece's weight and karat, then fill in two shops' quotes (rate, making %, wastage %, stones) to see which shop is cheaper and by how much. " +
+    "- Check a bill: scan a receipt photo or PDF to auto-fill, or enter shop name (optional), weight (tola/masha/ratti), karat, 24K rate per tola (auto-filled when available), making %, wastage %, stones cost, and optional shop bill total; tap Check bill to see the breakdown and difference, then Save record. " +
+    "- Compare shops: scan a photo or PDF quote for each shop (or enter manually) for one piece's weight and karat to see which shop is cheaper and by how much. " +
     "- Gold Shops Map: browse gold shops and Sarafa Bazaars on an interactive map, filter by city or search, add new shops by tapping the map, read other users' ratings and reviews, and post your own rating and review. " +
     "- Ask Zewar assistant: chat about jewellery terms or app usage; tap Report on any answer to flag mistakes. " +
     "- Account & Backup: sign in or create an account (with name and avatar) to back up and sync saved bills, view/delete saved records, or sign out. " +

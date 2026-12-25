@@ -73,8 +73,8 @@ class AppStrings {
         'پاکستان کے تازہ ریٹ حاصل کرنے کے لیے ریفریش کریں',
       );
   String get rateCachedTag => _t('Saved rate', 'محفوظ ریٹ');
-  String get rateLiveTag => _t('Live market', 'براہ راست مارکیٹ');
-  String get ratePbTag => _t('PocketBase rate', 'پاکٹ بیس ریٹ');
+  String get rateLiveTag => _t('Sarafa Bazaar', 'صرافہ بازار ریٹ');
+  String get ratePbTag => _t('Daily Sarafa rate', 'یومیہ صرافہ ریٹ');
   String get viewAllRates =>
       _t('Tap to view 24K, 22K, 21K, 18K & Silver', '24K، 22K، 21K، 18K اور چاندی کے ریٹ دیکھیں');
 
@@ -95,9 +95,13 @@ class AppStrings {
       _t('International Gold (XAU/oz)', 'عالمی سونا (فی اونس)');
   String get usdPkrLabel => _t('USD to PKR', 'ڈالر سے روپیہ');
   String get updatedAtLabel => _t('Updated', 'آخری اپڈیٹ');
+  String get nextUpdateScheduleLabel =>
+      _t('Daily rollover', 'روزانہ اپڈیٹ کا وقت');
+  String get nextUpdateScheduleValue =>
+      _t('12:00 PM PKT (noon)', 'دوپہر 12:00 بجے (PKT)');
   String get localBazaarNote => _t(
-        'Rates are calculated from live international bullion & USD/PKR exchange rates (or your PocketBase gold_rates entry). Local Sarafa Bazaar rates in Karachi, Lahore & Islamabad can vary slightly.',
-        'یہ ریٹ عالمی بلین مارکیٹ اور ڈالر ریٹ (یا آپ کے پاکٹ بیس ریٹ) کے مطابق ہیں۔ کراچی، لاہور اور اسلام آباد صرافہ بازار میں مقامی فرق ہو سکتا ہے۔',
+        'Daily 24K rate is fetched from the Rawalpindi–Islamabad Sarafa Bazaar benchmark (with international spot fallback) and locked each day at 12:00 PM PKT. Individual shops may vary slightly.',
+        'یومیہ 24 قیراط ریٹ راولپنڈی اسلام آباد صرافہ بازار کے معیار سے لیا جاتا ہے اور روزانہ دوپہر 12:00 بجے اپڈیٹ ہوتا ہے۔ مقامی دکانوں میں معمولی فرق ہو سکتا ہے۔',
       );
   String get useInBillCheck =>
       _t('Check a bill with today\'s rate', 'آج کے ریٹ سے بل چیک کریں');
@@ -266,6 +270,10 @@ class AppStrings {
         'Cannot connect to PocketBase at $url. Tap the server icon above to set the right URL.',
         '$url پر PocketBase سے رابطہ نہیں ہو سکا۔ اوپر سرور آئیکن سے ایڈریس تبدیل کریں۔',
       );
+  String get releaseConnectionErrorMsg => _t(
+        'Cannot reach the server right now. Please check your internet connection and try again.',
+        'ابھی سرور سے رابطہ نہیں ہو سکا۔ اپنا انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔',
+      );
   String get switchToSignIn => _t(
         'Already have an account? Sign in',
         'پہلے سے اکاؤنٹ ہے؟ سائن ان کریں',
@@ -415,5 +423,44 @@ class AppStrings {
   String get reviewsLoadFailed => _t(
         'Could not load reviews right now. Pull or tap refresh.',
         'جائزے لوڈ نہیں ہو سکے۔ دوبارہ ریفریش کریں۔',
+      );
+
+  // Bill & Quote Scanner (Photo / PDF)
+  String get scanBillTitle => _t('Scan bill (Photo / PDF)', 'بل اسکین کریں (تصویر / PDF)');
+  String get scanBillSub => _t(
+        'Upload a receipt photo or PDF to auto-fill and verify the maths.',
+        'رسید کی تصویر یا PDF اپ لوڈ کریں تاکہ حساب خود بخود چیک ہو سکے۔',
+      );
+  String get scanQuoteButton => _t('Scan quote (Photo / PDF)', 'کوٹ اسکین کریں');
+  String get scanBillSourceTitle =>
+      _t('Upload bill or quote', 'بل یا کوٹ اپ لوڈ کریں');
+  String get uploadPdfOption => _t('Upload PDF file', 'PDF فائل اپ لوڈ کریں');
+  String get scanningBillLabel =>
+      _t('Reading bill & extracting values...', 'بل پڑھا جا رہا ہے...');
+  String get signInToScanBill => _t(
+        'Sign in first to scan a bill photo or PDF.',
+        'بل اسکین کرنے کے لیے پہلے سائن ان کریں۔',
+      );
+  String get scanSuccessBanner => _t(
+        'Bill scanned! Please double-check the filled numbers below.',
+        'بل اسکین ہو گیا! براہ کرم درج شدہ اعداد کی تصدیق کر لیں۔',
+      );
+  String get scanQuoteSuccessMsg => _t(
+        'Quote scanned and filled! Double-check values before paying.',
+        'کوٹ اسکین اور درج ہو گیا! ادائیگی سے پہلے تصدیق کر لیں۔',
+      );
+  String get scanEmptyFileError =>
+      _t('Selected file is empty.', 'منتخب فائل خالی ہے۔');
+  String get scanFileTooLargeError => _t(
+        'File is too large. Please upload a photo or PDF under 6 MB.',
+        'فائل بہت بڑی ہے۔ 6 MB سے چھوٹی تصویر یا PDF منتخب کریں۔',
+      );
+  String get scanNoFieldsError => _t(
+        'No readable jewellery bill numbers found in this file.',
+        'اس فائل میں زیور کے بل کے واضح اعداد نہیں ملے۔',
+      );
+  String get scanFailedError => _t(
+        'Could not scan this file. Check your connection and server.',
+        'یہ فائل اسکین نہیں ہو سکی۔ انٹرنیٹ اور سرور چیک کریں۔',
       );
 }

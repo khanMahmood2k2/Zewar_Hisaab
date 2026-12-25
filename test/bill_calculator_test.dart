@@ -60,4 +60,21 @@ void main() {
     expect(rates.silverPerTola, isNotNull);
     expect(rates.silverPerTola!, greaterThan(4000));
   });
+
+  test('PakistanRates noon PKT (07:00 UTC) rollover boundaries', () {
+    // 10:00 AM PKT (05:00 UTC) -> still belongs to yesterday's noon cycle.
+    final beforeNoon = DateTime.utc(2026, 12, 24, 5, 0);
+    expect(PakistanRates.lastNoonPktUtc(beforeNoon), DateTime.utc(2026, 12, 23, 7));
+    expect(PakistanRates.nextNoonPktUtc(beforeNoon), DateTime.utc(2026, 12, 24, 7));
+
+    // 12:00 PM PKT (07:00 UTC) -> rolls over to today's noon cycle.
+    final atNoon = DateTime.utc(2026, 12, 24, 7, 0);
+    expect(PakistanRates.lastNoonPktUtc(atNoon), DateTime.utc(2026, 12, 24, 7));
+    expect(PakistanRates.nextNoonPktUtc(atNoon), DateTime.utc(2026, 12, 25, 7));
+
+    // 3:22 PM PKT (10:22 UTC) -> stays on today's noon cycle.
+    final afternoon = DateTime.utc(2026, 12, 24, 10, 22);
+    expect(PakistanRates.lastNoonPktUtc(afternoon), DateTime.utc(2026, 12, 24, 7));
+    expect(PakistanRates.nextNoonPktUtc(afternoon), DateTime.utc(2026, 12, 25, 7));
+  });
 }

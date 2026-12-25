@@ -2,11 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zewar_hisaab/features/auth/auth_screen.dart';
+import 'package:zewar_hisaab/features/bill_check/bill_check_screen.dart';
 import 'package:zewar_hisaab/features/compare/compare_screen.dart';
 import 'package:zewar_hisaab/features/home/home_screen.dart';
 import 'package:zewar_hisaab/features/splash/splash_screen.dart';
 import 'package:zewar_hisaab/main.dart';
 import 'package:zewar_hisaab/models/gold_shop.dart';
+import 'package:zewar_hisaab/models/scanned_bill_data.dart';
 import 'package:zewar_hisaab/services/locale_service.dart';
 import 'package:zewar_hisaab/services/theme_service.dart';
 
@@ -85,6 +87,8 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: CompareScreen()));
     await tester.pump();
+
+    expect(find.text('Scan quote (Photo / PDF)'), findsNWidgets(2));
 
     final rateFields = find.widgetWithText(TextField, '24K rate per tola (Rs)');
     expect(rateFields, findsNWidgets(2));
@@ -166,5 +170,30 @@ void main() {
     expect(decodedReview.rating, 5);
     expect(decodedReview.reviewerName, 'Ayesha');
     expect(decodedReview.comment, 'Transparent making charges.');
+  });
+
+  test('ScannedBillData parses JSON, converts grams, and derives making %', () {
+    final data = ScannedBillData.fromJson({
+      'shop_name': 'Al-Madina Jewellers',
+      'grams': 11.6638,
+      'karat': 22,
+      'rate_per_tola_24k': '398,500',
+      'making_amount': 36529.2,
+      'wastage_percent': 1.5,
+      'stones_cost': 2000,
+      'shop_total': 410000,
+    });
+    expect(data.hasAnyField, isTrue);
+    expect(data.shopName, 'Al-Madina Jewellers');
+    expect(data.resolvedWeight!.tola, 1);
+    expect(data.ratePerTola24k, 398500);
+    expect(data.resolvedMakingPercent(), closeTo(10.0, 0.05));
+  });
+
+  testWidgets('BillCheckScreen shows Photo/PDF scanner card',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const MaterialApp(home: BillCheckScreen()));
+    await tester.pump();
+    expect(find.text('Scan bill (Photo / PDF)'), findsOneWidget);
   });
 }

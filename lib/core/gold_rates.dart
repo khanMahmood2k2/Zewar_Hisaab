@@ -11,6 +11,7 @@ class PakistanRates {
     this.xauUsdPerOz,
     this.usdToPkr,
     this.updatedAt,
+    this.nextUpdateAt,
   });
 
   static const double troyOzInGrams = 31.1034768;
@@ -25,6 +26,21 @@ class PakistanRates {
   final double? xauUsdPerOz;
   final double? usdToPkr;
   final DateTime? updatedAt;
+  final DateTime? nextUpdateAt;
+
+  /// Returns the most recent 12:00 PM PKT (07:00 UTC) rollover boundary.
+  /// Pakistan Standard Time is UTC+5 year-round (no DST).
+  static DateTime lastNoonPktUtc(DateTime now) {
+    final utc = now.toUtc();
+    final todayNoonUtc = DateTime.utc(utc.year, utc.month, utc.day, 7);
+    return utc.isBefore(todayNoonUtc)
+        ? todayNoonUtc.subtract(const Duration(days: 1))
+        : todayNoonUtc;
+  }
+
+  /// Returns the upcoming 12:00 PM PKT (07:00 UTC) rollover boundary.
+  static DateTime nextNoonPktUtc(DateTime now) =>
+      lastNoonPktUtc(now).add(const Duration(days: 1));
 
   /// Price per tola (11.6638 g) for the given gold karat.
   double perTola(Karat karat) => rate24kPerTola * karat.purity;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import '../../core/units.dart';
 import '../../data/bill_repository.dart';
@@ -119,11 +120,12 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
       appBar: AppBar(
         title: Text(s.accountBackupTitle),
         actions: [
-          IconButton(
-            tooltip: s.serverSettingsTitle,
-            onPressed: () => showPocketBaseServerDialog(context),
-            icon: const Icon(Icons.dns_outlined),
-          ),
+          if (kDebugMode)
+            IconButton(
+              tooltip: s.serverSettingsTitle,
+              onPressed: () => showPocketBaseServerDialog(context),
+              icon: const Icon(Icons.dns_outlined),
+            ),
         ],
       ),
       body: ListView(

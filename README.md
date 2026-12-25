@@ -22,7 +22,7 @@ The bill check and saved records work offline with no server. Chatbot and sign-i
 - `lib/widgets`: shared widgets (`BrandLogo`, `AdBanner`)
 - `lib/features`: screens (splash → auth gate → home, rates, bill check, compare, gold shops map & reviews, chat with report button, account & backup, Pro/remove ads)
 - `assets/branding` & `tool/generate_branding.py`: launcher icon, adaptive/monochrome icons, and splash artwork
-- `pb_hooks`: server-side chatbot endpoint (`/api/chat`), report endpoint (`/api/chat/report`), and live rates endpoint (`/api/rates/pakistan`)
+- `pb_hooks`: server-side chatbot endpoint (`/api/chat`), report endpoint (`/api/chat/report`), bill/quote scanner (`/api/bill/scan`), and live rates endpoint (`/api/rates/pakistan`)
 - `pb_migrations`: PocketBase schemas (`gold_rates`, `bills`, `gold_shops`, `shop_reviews`)
 
 ## App flow
