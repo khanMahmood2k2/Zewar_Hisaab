@@ -31,7 +31,7 @@ class _AdBannerState extends State<AdBanner> {
     if (mounted) setState(() {});
   }
 
-  void _maybeLoadAd() {
+  Future<void> _maybeLoadAd() async {
     if (BillingService.instance.isPro || !AdService.instance.isSupported) {
       return;
     }
@@ -56,9 +56,10 @@ class _AdBannerState extends State<AdBanner> {
         ),
       );
       _banner = ad;
-      ad.load();
+      await ad.load();
     } catch (_) {
-      // Safe no-op in widget tests without platform channels.
+      _banner = null;
+      _loaded = false;
     }
   }
 

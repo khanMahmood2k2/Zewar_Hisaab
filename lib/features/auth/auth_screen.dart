@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
-import '../../data/bill_repository.dart';
 import '../../l10n/app_strings.dart';
 import '../../services/locale_service.dart';
 import '../../services/pocketbase_service.dart';
@@ -242,7 +241,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
       // Best-effort initial sync after login; never block navigation if it fails.
       try {
-        await PocketBaseService.instance.syncBills(BillRepository());
+        await PocketBaseService.instance.syncBills();
       } catch (_) {}
 
       if (!mounted) return;

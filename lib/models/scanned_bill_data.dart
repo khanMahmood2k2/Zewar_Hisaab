@@ -1,4 +1,5 @@
 import '../core/units.dart';
+import '../core/bill_numbers.dart';
 
 /// Structured fields extracted from a scanned jewellery bill photo or PDF.
 class ScannedBillData {
@@ -57,7 +58,7 @@ class ScannedBillData {
       final t = (totalRatti / 96).floorToDouble();
       final remAfterTola = totalRatti - t * 96;
       final m = (remAfterTola / 8).floorToDouble();
-      final r = double.parse((remAfterTola - m * 8).toStringAsFixed(2));
+      final r = remAfterTola - m * 8;
       return (tola: t, masha: m, ratti: r);
     }
     return null;
@@ -71,7 +72,8 @@ class ScannedBillData {
     double? fallbackRate24k,
   }) {
     if (makingPercent != null) return makingPercent;
-    if (makingAmount == null || makingAmount! <= 0) return null;
+    if (makingAmount == null) return null;
+    if (makingAmount == 0) return 0;
 
     final g = grams ??
         (tola != null || masha != null || ratti != null
@@ -88,21 +90,18 @@ class ScannedBillData {
     }
     final goldValue = Units.gramsToTola(g) * rate * k.purity;
     if (goldValue <= 0) return null;
-    return double.parse(((makingAmount! / goldValue) * 100).toStringAsFixed(2));
+    return (makingAmount! / goldValue) * 100;
   }
 
   static double? _numOrNull(dynamic v) {
     if (v == null) return null;
-    if (v is num) return v.toDouble();
-    if (v is String) {
-      final cleaned = v.replaceAll(',', '').trim();
-      return double.tryParse(cleaned);
-    }
+    if (v is num && v.isFinite && v >= 0) return v.toDouble();
+    if (v is String) return BillNumbers.parse(v);
     return null;
   }
 
   static Karat? _karatOrNull(dynamic v) {
-    final n = _numOrNull(v)?.round();
+    final n = _numOrNull(v);
     return switch (n) {
       24 => Karat.k24,
       22 => Karat.k22,

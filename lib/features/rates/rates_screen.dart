@@ -49,7 +49,7 @@ class _RatesScreenState extends State<RatesScreen> {
   String _sourceLabel(AppStrings s, PakistanRates r) {
     if (r.fromCache) return s.rateCachedTag;
     if (r.source == 'pocketbase') return s.ratePbTag;
-    return s.rateLiveTag;
+    return r.source == 'live_market' ? s.rateSpotTag : s.rateLiveTag;
   }
 
   @override
@@ -281,7 +281,8 @@ class _RatesScreenState extends State<RatesScreen> {
               FilledButton.icon(
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const BillCheckScreen()),
+                  MaterialPageRoute(
+                      builder: (_) => BillCheckScreen(initialSnapshot: r)),
                 ),
                 icon: const Icon(Icons.receipt_long),
                 label: Text(s.useInBillCheck),

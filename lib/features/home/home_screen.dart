@@ -6,8 +6,10 @@ import '../../services/billing_service.dart';
 import '../../services/locale_service.dart';
 import '../../services/pocketbase_service.dart';
 import '../../services/theme_service.dart';
-import '../../theme/app_colors.dart';
 import '../../widgets/ad_banner.dart';
+import '../../widgets/brand_logo.dart';
+import 'rates_hero.dart';
+import '../../models/bill.dart';
 import '../account/account_backup_screen.dart';
 import '../bill_check/bill_check_screen.dart';
 import '../chat/chat_screen.dart';
@@ -25,15 +27,29 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   PakistanRates? _rate;
+  Karat? _selection;
   bool _loadingRate = false;
+  SavedBill? _recent;
+
+  Future<void> _loadRecent() async {
+    final bills = await PocketBaseService.instance.billRepository.all();
+    if (mounted) setState(() => _recent = bills.firstOrNull);
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (mounted) await _loadRecent();
+  }
 
   @override
   void initState() {
     super.initState();
     _loadRate();
+    _loadRecent();
   }
 
   Future<void> _loadRate() async {
+    if (_loadingRate) return;
     setState(() => _loadingRate = true);
     final r = await PocketBaseService.instance.fetchPakistanRates();
     if (mounted) {
@@ -71,48 +87,44 @@ class _HomeScreenState extends State<HomeScreen> {
           Icons.chevron_right,
           color: scheme.onSurfaceVariant,
         ),
-        onTap: () =>
-            Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+        onTap: () => _open(page),
       ),
     );
   }
 
-  Widget _ratePill(String label, String value) => Expanded(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: AppColors.goldLight.withValues(alpha: 0.25),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.goldLight,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      );
+  Widget _action(String title, IconData icon, Color tint, Widget page) {
+    final theme = Theme.of(context);
+    return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: () => _open(page),
+            child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                              width: 42,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                  color: tint.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(14)),
+                              child: Icon(icon, color: tint)),
+                          Icon(Icons.arrow_outward_rounded,
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: .55),
+                              size: 18)
+                        ]),
+                    const SizedBox(height: 14),
+                    Text(title, style: theme.textTheme.titleSmall),
+                  ],
+                ))));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,276 +133,182 @@ class _HomeScreenState extends State<HomeScreen> {
     final billing = BillingService.instance;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final r = _rate;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(s.appTitle),
-        actions: [
-          IconButton(
-            tooltip: s.themeToggleTooltip,
-            onPressed: () =>
-                ThemeService.instance.toggleFromBrightness(theme.brightness),
-            icon: Icon(
-              theme.brightness == Brightness.dark
-                  ? Icons.light_mode_outlined
-                  : Icons.dark_mode_outlined,
-            ),
+    final dark = theme.brightness == Brightness.dark;
+    final recent = _recent;
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(2, 20, 0, 12),
+          child: Text(text, style: theme.textTheme.titleMedium),
+        );
+    return ListenableBuilder(
+      listenable: Listenable.merge(
+          [pb.authNotifier, pb.profileRevision, billing.isProNotifier]),
+      builder: (context, _) {
+        final name =
+            (pb.userName ?? '').isEmpty ? pb.userEmail ?? '' : pb.userName!;
+        final avatar = pb.userAvatarUrl;
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 16,
+            title: Row(children: [
+              const BrandLogo(size: 32),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(s.appTitle))),
+            ]),
+            actions: [
+              IconButton(
+                  tooltip: s.themeToggleTooltip,
+                  onPressed: () => ThemeService.instance
+                      .toggleFromBrightness(theme.brightness),
+                  icon: Icon(dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined)),
+              TextButton(
+                  onPressed: () => LocaleService.instance.toggle(),
+                  child: Text(s.languageToggleLabel)),
+            ],
           ),
-          TextButton.icon(
-            onPressed: () => LocaleService.instance.toggle(),
-            icon: const Icon(Icons.translate, size: 18),
-            label: Text(s.languageToggleLabel),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListenableBuilder(
-              listenable:
-                  Listenable.merge([pb.authNotifier, billing.isProNotifier]),
-              builder: (context, _) {
-                final email = pb.userEmail;
-                final userName = pb.userName;
-                final avatarUrl = pb.userAvatarUrl;
-                final displayUser =
-                    (userName != null && userName.isNotEmpty)
-                        ? userName
-                        : (email ?? '');
-                final sourceTag = r == null
-                    ? ''
-                    : r.fromCache
-                        ? s.rateCachedTag
-                        : r.source == 'pocketbase'
-                            ? s.ratePbTag
-                            : s.rateLiveTag;
-
-                return ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  children: [
-                    if (pb.signedIn && displayUser.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: scheme.primaryContainer,
-                              backgroundImage: avatarUrl != null
-                                  ? NetworkImage(avatarUrl.toString())
-                                  : null,
-                              child: avatarUrl == null
-                                  ? Icon(
-                                      Icons.person_outline,
-                                      size: 20,
-                                      color: scheme.primary,
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                s.greetingWithName(displayUser),
-                                style: theme.textTheme.titleMedium,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    // Branded live rates hero card
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 18),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.brandGradient,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.maroon.withValues(alpha: 0.25),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => RatesScreen(initialRates: r),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  const Icon(
-                                    Icons.currency_exchange,
-                                    color: AppColors.goldLight,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      s.pakistanRatesTitle,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: s.refresh,
-                                    color: AppColors.goldLight,
-                                    visualDensity: VisualDensity.compact,
-                                    onPressed: _loadingRate ? null : _loadRate,
-                                    icon: _loadingRate
-                                        ? const SizedBox(
-                                            width: 18,
-                                            height: 18,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: AppColors.goldLight,
-                                            ),
-                                          )
-                                        : const Icon(Icons.refresh),
-                                  ),
-                                ]),
-                                const SizedBox(height: 10),
-                                if (r == null)
-                                  Text(
-                                    s.rateUnavailable,
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.85),
-                                    ),
-                                  )
-                                else ...[
-                                  Row(children: [
-                                    _ratePill('24K', s.rs(r.perTola(Karat.k24))),
-                                    _ratePill('22K', s.rs(r.perTola(Karat.k22))),
-                                    _ratePill('21K', s.rs(r.perTola(Karat.k21))),
-                                    _ratePill('18K', s.rs(r.perTola(Karat.k18))),
+          body: Column(children: [
+            Expanded(
+                child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: RefreshIndicator(
+                          onRefresh: () async {
+                            await _loadRecent();
+                            if (mounted) await _loadRate();
+                          },
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 22),
+                            children: [
+                              if (pb.signedIn)
+                                Padding(
+                                    padding: const EdgeInsets.only(bottom: 14),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(20),
+                                      onTap: () =>
+                                          _open(const AccountBackupScreen()),
+                                      child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              vertical: 4),
+                                          child: Row(children: [
+                                            CircleAvatar(
+                                                radius: 21,
+                                                foregroundImage: avatar == null
+                                                    ? null
+                                                    : NetworkImage(
+                                                        avatar.toString()),
+                                                onForegroundImageError:
+                                                    avatar == null
+                                                        ? null
+                                                        : (_, __) {},
+                                                child: const Icon(
+                                                    Icons.person_outline)),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                                child: Text(
+                                                    s.greetingWithName(name),
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: theme.textTheme
+                                                        .titleMedium)),
+                                            const Icon(Icons.chevron_right),
+                                          ])),
+                                    )),
+                              RatesHero(
+                                  rate: _rate,
+                                  selected: _selection ?? Karat.k24,
+                                  onSelect: (k) =>
+                                      setState(() => _selection = k),
+                                  loading: _loadingRate,
+                                  onRefresh: _loadRate,
+                                  onOpen: () =>
+                                      _open(RatesScreen(initialRates: _rate))),
+                              heading(s.quickActionsHeading),
+                              Table(
+                                  columnWidths: const {1: FixedColumnWidth(12)},
+                                  defaultVerticalAlignment:
+                                      TableCellVerticalAlignment
+                                          .intrinsicHeight,
+                                  children: [
+                                    TableRow(children: [
+                                      _action(
+                                          s.checkBillTitle,
+                                          Icons.receipt_long_outlined,
+                                          scheme.primary,
+                                          BillCheckScreen(
+                                              initialKarat:
+                                                  _selection ?? Karat.k22,
+                                              initialSnapshot: _rate)),
+                                      const SizedBox(),
+                                      _action(
+                                          s.compareShopsTitle,
+                                          Icons.balance_outlined,
+                                          scheme.secondary,
+                                          const CompareScreen()),
+                                    ]),
+                                    const TableRow(children: [
+                                      SizedBox(height: 12),
+                                      SizedBox(),
+                                      SizedBox()
+                                    ]),
+                                    TableRow(children: [
+                                      _action(
+                                          s.shopsMapTitle,
+                                          Icons.map_outlined,
+                                          dark
+                                              ? const Color(0xff87d6c7)
+                                              : const Color(0xff17665e),
+                                          const ShopsMapScreen()),
+                                      const SizedBox(),
+                                      _action(
+                                          s.askAssistantTitle,
+                                          Icons.auto_awesome_outlined,
+                                          dark
+                                              ? const Color(0xffccb5ff)
+                                              : const Color(0xff67509b),
+                                          const ChatScreen()),
+                                    ]),
                                   ]),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        sourceTag,
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.78),
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      Flexible(
-                                        child: Text(
-                                          s.viewAllRates,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: AppColors.goldLight,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            decoration:
-                                                TextDecoration.underline,
-                                            decorationColor:
-                                                AppColors.goldLight,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                              if (recent != null) ...[
+                                heading(s.savedTitle),
+                                _tile(context,
+                                    icon: Icons.history,
+                                    title: recent.shopName,
+                                    sub:
+                                        '${recent.karat}K · ${s.money(recent.total)}',
+                                    page: BillCheckScreen(bill: recent)),
                               ],
-                            ),
+                              heading(s.accountSectionHeading),
+                              _tile(context,
+                                  icon: Icons.person_outline_rounded,
+                                  title: s.accountBackupTitle,
+                                  sub: pb.signedIn
+                                      ? s.accountBackupSubSignedIn(name)
+                                      : s.accountBackupSubSignedOut,
+                                  page: const AccountBackupScreen()),
+                              _tile(context,
+                                  icon: billing.isPro
+                                      ? Icons.workspace_premium
+                                      : Icons.remove_circle_outline,
+                                  title: s.removeAdsTitle,
+                                  sub: billing.isPro
+                                      ? s.proActiveSub
+                                      : s.removeAdsSub,
+                                  page: const ProScreen(),
+                                  accent: scheme.secondary),
+                            ],
                           ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(
-                        s.quickActionsHeading,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    _tile(
-                      context,
-                      icon: Icons.receipt_long,
-                      title: s.checkBillTitle,
-                      sub: s.checkBillSub,
-                      page: const BillCheckScreen(),
-                    ),
-                    _tile(
-                      context,
-                      icon: Icons.compare_arrows,
-                      title: s.compareShopsTitle,
-                      sub: s.compareShopsSub,
-                      page: const CompareScreen(),
-                      accent: AppColors.goldDark,
-                    ),
-                    _tile(
-                      context,
-                      icon: Icons.map_outlined,
-                      title: s.shopsMapTitle,
-                      sub: s.shopsMapSub,
-                      page: const ShopsMapScreen(),
-                    ),
-                    _tile(
-                      context,
-                      icon: Icons.chat_bubble_outline,
-                      title: s.askAssistantTitle,
-                      sub: s.askAssistantSub,
-                      page: const ChatScreen(),
-                    ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                      child: Text(
-                        s.accountSectionHeading,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    _tile(
-                      context,
-                      icon: Icons.cloud_upload_outlined,
-                      title: s.accountBackupTitle,
-                      sub: pb.signedIn && displayUser.isNotEmpty
-                          ? s.accountBackupSubSignedIn(displayUser)
-                          : s.accountBackupSubSignedOut,
-                      page: const AccountBackupScreen(),
-                    ),
-                    _tile(
-                      context,
-                      icon: billing.isPro
-                          ? Icons.workspace_premium
-                          : Icons.remove_circle_outline,
-                      title: s.removeAdsTitle,
-                      sub: billing.isPro ? s.proActiveSub : s.removeAdsSub,
-                      page: const ProScreen(),
-                      accent: AppColors.goldDark,
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const AdBanner(),
-        ],
-      ),
+                        )))),
+            const AdBanner(),
+          ]),
+        );
+      },
     );
   }
 }

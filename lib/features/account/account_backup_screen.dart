@@ -6,6 +6,8 @@ import '../../l10n/app_strings.dart';
 import '../../models/bill.dart';
 import '../../services/pocketbase_service.dart';
 import '../auth/auth_screen.dart';
+import '../bill_check/bill_check_screen.dart';
+import 'edit_profile_screen.dart';
 
 class AccountBackupScreen extends StatefulWidget {
   const AccountBackupScreen({super.key});
@@ -15,7 +17,9 @@ class AccountBackupScreen extends StatefulWidget {
 }
 
 class _AccountBackupScreenState extends State<AccountBackupScreen> {
-  final _repo = BillRepository();
+  late final _repo = PocketBaseService.instance.billRepository;
+  int _guestCount = 0;
+  String _query = '';
 
   bool _syncBusy = false;
   String? _error;
@@ -24,12 +28,27 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
   @override
   void initState() {
     super.initState();
-    _loadBills();
+    _loadBills().then((_) {
+      if (mounted && _repo.owner != null) _syncNow(silent: true);
+    });
   }
 
   Future<void> _loadBills() async {
     final bills = await _repo.all();
-    if (mounted) setState(() => _bills = bills);
+    final guests =
+        _repo.owner == null ? 0 : (await BillRepository().all()).length;
+    if (mounted) {
+      setState(() {
+        _bills = bills;
+        _guestCount = guests;
+      });
+    }
+  }
+
+  Future<void> _openBill([SavedBill? bill]) async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => BillCheckScreen(bill: bill)));
+    if (mounted) await _loadBills();
   }
 
   Future<void> _confirmSignOut() async {
@@ -62,7 +81,8 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
     );
   }
 
-  Future<void> _syncNow() async {
+  Future<void> _syncNow(
+      {bool silent = false, bool importGuests = false}) async {
     if (!PocketBaseService.instance.signedIn) return;
     final s = AppStrings.of(context);
     setState(() {
@@ -70,9 +90,10 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
       _error = null;
     });
     try {
-      final summary = await PocketBaseService.instance.syncBills(_repo);
+      if (importGuests) await _repo.importGuestBills();
+      final summary = await PocketBaseService.instance.syncBills();
       await _loadBills();
-      if (mounted) {
+      if (mounted && !silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -82,22 +103,43 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
         );
       }
     } catch (e) {
-      if (mounted) setState(() => _error = formatPocketBaseError(e, s));
+      if (mounted && !silent) {
+        setState(() => _error = formatPocketBaseError(e, s));
+      }
     } finally {
       if (mounted) setState(() => _syncBusy = false);
     }
   }
 
   Future<void> _deleteBill(SavedBill bill) async {
-    await _repo.remove(bill.id);
-    if (bill.isBackedUp && PocketBaseService.instance.signedIn) {
-      try {
+    final s = AppStrings.of(context);
+    final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: Text(s.deleteBill),
+              content: Text('${bill.shopName} · ${s.money(bill.total)}'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: Text(s.cancel)),
+                FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(s.delete)),
+              ],
+            ));
+    if (confirm != true || !mounted) return;
+    setState(() => _syncBusy = true);
+    try {
+      if (bill.remoteId != null) {
         await PocketBaseService.instance.deleteRemoteBill(bill.remoteId!);
-      } catch (_) {
-        // Local record already removed.
       }
+      await _repo.remove(bill.id);
+      await _loadBills();
+    } catch (e) {
+      if (mounted) setState(() => _error = formatPocketBaseError(e, s));
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
     }
-    await _loadBills();
   }
 
   String _formatDate(DateTime dt) {
@@ -116,11 +158,20 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
     final userEmail = pb.userEmail;
     final scheme = Theme.of(context).colorScheme;
 
+    final visible = _bills
+        .where((bill) => bill.shopName.toLowerCase().contains(_query))
+        .toList();
     return Scaffold(
       appBar: AppBar(
         title: Text(s.accountBackupTitle),
         actions: [
-          if (kDebugMode)
+          if (signedIn)
+            IconButton(
+              tooltip: s.signOut,
+              onPressed: _syncBusy ? null : _confirmSignOut,
+              icon: const Icon(Icons.logout),
+            ),
+          if (kDebugMode && !signedIn)
             IconButton(
               tooltip: s.serverSettingsTitle,
               onPressed: () => showPocketBaseServerDialog(context),
@@ -128,186 +179,259 @@ class _AccountBackupScreenState extends State<AccountBackupScreen> {
             ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (signedIn)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor: scheme.primaryContainer,
-                        backgroundImage: avatarUrl != null
-                            ? NetworkImage(avatarUrl.toString())
-                            : null,
-                        child: avatarUrl == null
-                            ? Icon(Icons.person_outline, color: scheme.primary)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              (userName != null && userName.isNotEmpty)
-                                  ? userName
-                                  : (userEmail ?? s.signedInMsg),
-                              style: Theme.of(context).textTheme.titleMedium,
+      body: RefreshIndicator(
+          onRefresh: signedIn && !_syncBusy ? _syncNow : _loadBills,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (signedIn)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          CircleAvatar(
+                            radius: 32,
+                            backgroundColor: scheme.primaryContainer,
+                            foregroundImage: avatarUrl != null
+                                ? NetworkImage(avatarUrl.toString())
+                                : null,
+                            onForegroundImageError:
+                                avatarUrl != null ? (_, __) {} : null,
+                            child: Icon(Icons.person_outline,
+                                color: scheme.primary),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (userName != null && userName.isNotEmpty)
+                                      ? userName
+                                      : (userEmail ?? s.signedInMsg),
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium,
+                                ),
+                                if (userName != null &&
+                                    userName.isNotEmpty &&
+                                    userEmail != null &&
+                                    userEmail.isNotEmpty)
+                                  Text(
+                                    userEmail,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                              ],
                             ),
-                            if (userName != null &&
-                                userName.isNotEmpty &&
-                                userEmail != null &&
-                                userEmail.isNotEmpty)
-                              Text(
-                                userEmail,
-                                style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ]),
+                        const SizedBox(height: 14),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          FilledButton.icon(
+                            onPressed: _syncBusy ? null : _syncNow,
+                            icon: _syncBusy
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(Icons.cloud_sync),
+                            label: Text(s.backupAndSync),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _syncBusy
+                                ? null
+                                : () async {
+                                    await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                            builder: (_) =>
+                                                const EditProfileScreen()));
+                                    if (mounted) setState(() {});
+                                  },
+                            icon: const Icon(Icons.edit_outlined),
+                            label: Text(s.editProfile),
+                          ),
+                          if (_guestCount > 0)
+                            TextButton.icon(
+                              onPressed: _syncBusy
+                                  ? null
+                                  : () => _syncNow(importGuests: true),
+                              icon: const Icon(Icons.move_to_inbox_outlined),
+                              label: Text(s.importBills(_guestCount)),
+                            ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: scheme.primaryContainer,
+                              child: Icon(Icons.cloud_upload_outlined,
+                                  color: scheme.primary),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.signInForBackupTitle,
+                                    style:
+                                        Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    s.signInForBackupSub,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                ],
                               ),
+                            ),
                           ],
                         ),
-                      ),
-                    ]),
-                    const SizedBox(height: 14),
-                    Wrap(spacing: 8, runSpacing: 8, children: [
-                      FilledButton.icon(
-                        onPressed: _syncBusy ? null : _syncNow,
-                        icon: _syncBusy
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(Icons.cloud_sync),
-                        label: Text(s.backupAndSync),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _confirmSignOut,
-                        icon: const Icon(Icons.logout),
-                        label: Text(s.signOut),
-                      ),
-                    ]),
-                  ],
-                ),
-              ),
-            )
-          else
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: scheme.primaryContainer,
-                          child: Icon(Icons.cloud_upload_outlined,
-                              color: scheme.primary),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                s.signInForBackupTitle,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                s.signInForBackupSub,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const AuthScreen(),
+                            ),
                           ),
+                          icon: const Icon(Icons.login),
+                          label: Text(s.signIn),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const AuthScreen(initialSignUp: true),
+                            ),
+                          ),
+                          icon: const Icon(Icons.person_add_outlined),
+                          label: Text(s.createAccount),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AuthScreen(),
-                        ),
-                      ),
-                      icon: const Icon(Icons.login),
-                      label: Text(s.signIn),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AuthScreen(initialSignUp: true),
-                        ),
-                      ),
-                      icon: const Icon(Icons.person_add_outlined),
-                      label: Text(s.createAccount),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _error!,
-              style: TextStyle(color: scheme.error),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                s.savedBillsHeader(_bills.length),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              IconButton(
-                tooltip: s.refresh,
-                onPressed: _loadBills,
-                icon: const Icon(Icons.refresh),
-              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: scheme.error),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                    child: Text(s.savedBillsHeader(_bills.length),
+                        style: Theme.of(context).textTheme.titleMedium)),
+                TextButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text(s.newBill),
+                    onPressed: _syncBusy ? null : () => _openBill()),
+              ]),
+              if (_bills.isEmpty)
+                Card(
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 28, horizontal: 20),
+                        child: Column(children: [
+                          Icon(Icons.receipt_long_outlined,
+                              size: 48, color: scheme.secondary),
+                          const SizedBox(height: 12),
+                          Text(s.noSavedBills, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                              onPressed: _syncBusy ? null : () => _openBill(),
+                              child: Text(s.checkBillTitle)),
+                        ])))
+              else ...[
+                if (_bills.length > 3 || _query.isNotEmpty)
+                  Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: TextField(
+                        decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search),
+                            hintText: s.searchBills),
+                        onChanged: (text) =>
+                            setState(() => _query = text.trim().toLowerCase()),
+                      )),
+                if (visible.isEmpty) Center(child: Text(s.noMatchingBills)),
+                for (final bill in visible)
+                  Card(
+                      child: ListTile(
+                    key: ValueKey(bill.id),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18)),
+                    onTap: _syncBusy ? null : () => _openBill(bill),
+                    leading: CircleAvatar(
+                        backgroundColor: scheme.secondaryContainer,
+                        child: Text('${bill.karat}K',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: scheme.onSecondaryContainer,
+                                fontSize: 13))),
+                    title: Text(bill.shopName,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(s.money(bill.total),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(color: scheme.primary)),
+                          Wrap(
+                              spacing: 5,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Icon(
+                                    bill.isBackedUp
+                                        ? Icons.cloud_done_outlined
+                                        : Icons.phone_android,
+                                    size: 15),
+                                Text(
+                                    '${Units.gramsToTola(bill.weightGrams).toStringAsFixed(3)} ${s.tola} · ${_formatDate(bill.createdAt.toLocal())}'),
+                              ]),
+                        ]),
+                    trailing: PopupMenuButton<String>(
+                      enabled: !_syncBusy,
+                      onSelected: (value) => value == 'delete'
+                          ? _deleteBill(bill)
+                          : _openBill(bill),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'view', child: Text(s.breakdown)),
+                        PopupMenuItem(
+                            value: 'delete',
+                            child: Text(s.delete,
+                                style: TextStyle(color: scheme.error))),
+                      ],
+                    ),
+                  )),
+              ],
             ],
-          ),
-          if (_bills.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text(s.noSavedBills)),
-            )
-          else
-            for (final bill in _bills)
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    bill.isBackedUp
-                        ? Icons.cloud_done_outlined
-                        : Icons.cloud_off_outlined,
-                  ),
-                  title: Text('${bill.shopName} • ${s.rs(bill.total)}'),
-                  subtitle: Text(
-                    '${Units.gramsToTola(bill.weightGrams).toStringAsFixed(2)} ${s.tola} '
-                    '(${bill.weightGrams.toStringAsFixed(2)} g) • ${bill.karat}K • '
-                    '${_formatDate(bill.createdAt)}',
-                  ),
-                  trailing: IconButton(
-                    tooltip: s.delete,
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _deleteBill(bill),
-                  ),
-                ),
-              ),
-        ],
-      ),
+          )),
     );
   }
 }

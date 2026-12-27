@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
@@ -26,8 +25,10 @@ class PocketBaseService {
   PocketBaseService._();
   static final instance = PocketBaseService._();
 
-  static const _defaultUrl =
-      String.fromEnvironment('PB_URL', defaultValue: 'http://127.0.0.1:8090');
+  static const _defaultUrl = String.fromEnvironment(
+    'PB_URL',
+    defaultValue: 'https://zewar-hisaab-api.fly.dev',
+  );
   static const _authKey = 'pb_auth';
   static const _serverUrlKey = 'pb_server_url';
   static const _cachedRateKey = 'cached_rate_24k';
@@ -44,6 +45,11 @@ class PocketBaseService {
 
   final ValueNotifier<bool> authNotifier = ValueNotifier<bool>(false);
 
+  final profileRevision = ValueNotifier<int>(0);
+
+  BillRepository get billRepository =>
+      BillRepository(owner: signedIn ? '$serverUrl/$userId' : null);
+
   bool _initialized = false;
 
   /// Restores persisted PocketBase auth state and server URL from SharedPreferences.
@@ -51,11 +57,14 @@ class PocketBaseService {
     if (_initialized) return;
     _initialized = true;
     final prefs = await SharedPreferences.getInstance();
-    if (kDebugMode) {
-      final savedUrl = prefs.getString(_serverUrlKey)?.trim();
-      if (savedUrl != null && savedUrl.isNotEmpty) {
-        _currentUrl = savedUrl;
-      }
+    final savedUrl = prefs.getString(_serverUrlKey)?.trim();
+    if (savedUrl != null &&
+        savedUrl.isNotEmpty &&
+        !savedUrl.contains('127.0.0.1') &&
+        !savedUrl.contains('localhost')) {
+      _currentUrl = savedUrl;
+    } else {
+      _currentUrl = _defaultUrl;
     }
     final store = AsyncAuthStore(
       save: (String data) async => prefs.setString(_authKey, data),
@@ -146,6 +155,43 @@ class PocketBaseService {
   Future<void> signIn(String email, String password) async {
     await _pb.collection('users').authWithPassword(email, password);
     authNotifier.value = _pb.authStore.isValid;
+  }
+
+  Future<void> updateProfile({
+    required String name,
+    Uint8List? avatar,
+    String? filename,
+    String? oldPassword,
+    String? password,
+  }) async {
+    final id = userId;
+    final email = userEmail;
+    if (!signedIn || id == null || email == null) {
+      throw StateError('Sign in first');
+    }
+    await _pb.collection('users').update(id, body: {
+      'name': name.trim(),
+      if (password != null) ...{
+        'oldPassword': oldPassword,
+        'password': password,
+        'passwordConfirm': password,
+      },
+    }, files: [
+      if (avatar != null)
+        http.MultipartFile.fromBytes('avatar', avatar,
+            filename: filename ?? 'avatar.jpg'),
+    ]);
+    // The SDK refreshes the cached user record on update. A password change
+    // also invalidates the old token, so acquire a new session.
+    if (password != null) {
+      signOut();
+      try {
+        await signIn(email, password);
+      } catch (_) {
+        signOut();
+      }
+    }
+    profileRevision.value++;
   }
 
   void signOut() {
@@ -333,79 +379,107 @@ class PocketBaseService {
     }
   }
 
-  /// Backs up a raw bill map. The collection rules keep it private to its owner.
-  Future<RecordModel> backupBill(Map<String, dynamic> bill) => _pb
-      .collection('bills')
-      .create(body: {...bill, 'owner': userId});
-
-  /// Backs up a [SavedBill] and returns its PocketBase record ID.
   Future<String> backupSavedBill(SavedBill bill) async {
-    final record = await backupBill({
+    final owner = userId;
+    if (!signedIn || owner == null) throw StateError('Sign in first');
+    final collection = _pb.collection('bills');
+    final body = {
       'shop_name': bill.shopName,
       'weight_grams': bill.weightGrams,
       'karat': bill.karat,
       'total': bill.total,
-    });
+      'calculation': bill.details,
+    };
+    final remoteId = bill.remoteId;
+    final record = remoteId == null
+        ? await collection.create(body: {
+            ...body,
+            'owner': owner,
+            if (RegExp(r'^[a-z0-9]{15}$').hasMatch(bill.id)) 'id': bill.id,
+          })
+        : await collection.update(remoteId, body: body);
+    if (bill.calculation != null && record.data['calculation'] is! Map) {
+      throw StateError('Server does not support bill details');
+    }
     return record.id;
   }
 
-  /// Fetches all bills belonging to the currently signed-in user.
   Future<List<SavedBill>> fetchRemoteBills() async {
-    final records = await _pb.collection('bills').getFullList(sort: '-created');
+    if (!signedIn) throw StateError('Sign in first');
+    final records = await _pb.collection('bills').getFullList(
+          sort: '-created,id',
+          filter: _pb.filter('owner = {:id}', {'id': userId}),
+        );
     return records
-        .map((r) => SavedBill(
-              id: r.id,
-              remoteId: r.id,
-              createdAt: DateTime.tryParse(r.created) ?? DateTime.now(),
-              shopName: r.getStringValue('shop_name').isEmpty
-                  ? 'Shop'
-                  : r.getStringValue('shop_name'),
-              weightGrams: r.getDoubleValue('weight_grams'),
-              karat: r.getIntValue('karat'),
-              total: r.getDoubleValue('total'),
-            ))
+        .map((r) => SavedBill.fromJson({
+              'id': r.id,
+              'remoteId': r.id,
+              'createdAt': r.created,
+              'shopName': r.getStringValue('shop_name'),
+              'weightGrams': r.getDoubleValue('weight_grams'),
+              'karat': r.getIntValue('karat'),
+              'total': r.getDoubleValue('total'),
+              'calculation': r.data['calculation'],
+            }))
         .toList();
   }
 
   Future<void> deleteRemoteBill(String remoteId) =>
       _pb.collection('bills').delete(remoteId);
 
-  /// Two-way backup sync between local [BillRepository] and PocketBase `bills`.
-  Future<SyncSummary> syncBills(BillRepository repo) async {
-    if (!signedIn) {
-      throw StateError('Sign in to back up and restore bills.');
+  /// Commit locally before sending. A failed edit keeps the remote ID for
+  /// retry, so the next sync updates the same PocketBase record.
+  Future<SavedBill> saveBill(SavedBill bill) async {
+    final repo = billRepository;
+    final draft = bill.copyWith(pending: true);
+    await repo.put(draft);
+    if (repo.owner == null || billRepository.owner != repo.owner) return draft;
+    try {
+      final id = await backupSavedBill(draft);
+      final saved = draft.copyWith(remoteId: id, pending: false);
+      await repo.put(saved);
+      return saved;
+    } catch (_) {
+      return draft;
     }
+  }
 
-    var localBills = await repo.all();
+  Future<SyncSummary> syncBills() async {
+    final repo = billRepository;
+    if (repo.owner == null) throw StateError('Sign in first');
+    final remote = {for (final bill in await fetchRemoteBills()) bill.id: bill};
+    final local = await repo.all();
     var uploaded = 0;
-
-    final updatedLocal = <SavedBill>[];
-    for (final bill in localBills) {
-      if (!bill.isBackedUp) {
-        final remoteId = await backupSavedBill(bill);
-        updatedLocal.add(bill.copyWith(remoteId: remoteId));
-        uploaded++;
-      } else {
-        updatedLocal.add(bill);
-      }
-    }
-
-    final remoteBills = await fetchRemoteBills();
-    final knownRemoteIds = updatedLocal
-        .map((b) => b.remoteId)
-        .whereType<String>()
-        .toSet();
-
     var downloaded = 0;
-    for (final remote in remoteBills) {
-      if (!knownRemoteIds.contains(remote.remoteId)) {
-        updatedLocal.add(remote);
-        downloaded++;
+    final result = <SavedBill>[];
+    for (var bill in local) {
+      if (billRepository.owner != repo.owner) {
+        throw StateError('Account changed');
       }
+      final match = remote.remove(bill.remoteId ?? bill.id);
+      if (!bill.isBackedUp) {
+        // Recover an interrupted create whose response never arrived.
+        if (match != null) bill = bill.copyWith(remoteId: match.id);
+        final id = await backupSavedBill(bill);
+        bill = bill.copyWith(remoteId: id, pending: false);
+        await repo.put(bill);
+        uploaded++;
+      } else if (match != null) {
+        final updated = match.copyWith(id: bill.id, createdAt: bill.createdAt);
+        if (jsonEncode(updated.toJson()) != jsonEncode(bill.toJson())) {
+          downloaded++;
+        }
+        bill = updated;
+      } else {
+        // Deleted on another device.
+        continue;
+      }
+      result.add(bill);
     }
-
-    updatedLocal.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    await repo.saveAll(updatedLocal);
-    return SyncSummary(uploaded: uploaded, downloaded: downloaded);
+    result.addAll(remote.values);
+    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    await repo.saveAll(result);
+    return SyncSummary(
+        uploaded: uploaded, downloaded: downloaded + remote.length);
   }
 }

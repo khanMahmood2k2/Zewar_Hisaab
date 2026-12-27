@@ -19,7 +19,7 @@ Deploy the included [Dockerfile](Dockerfile) to any host that supports persisten
    - `GEMINI_API_KEY=<your-gemini-key>` *(do NOT commit or copy `.env` into the image)*
 3. Wait for startup — PocketBase will automatically apply all migrations in `pb_migrations/` (`gold_rates`, `bills`, `gold_shops`, `shop_reviews`) and load all hooks in `pb_hooks/` (`chat.pb.js`, `bill_scan.pb.js`, `rates.pb.js`).
 4. Open `https://your-pocketbase-domain/_/` and create your **superuser admin account**.
-5. (Optional) Populate the 357 real Pakistani OpenStreetMap jewellery shops on the live server using `tool/pakistan_shops_seed.json` (either run `python3 tool/import_osm_shops.py --from-json tool/pakistan_shops_seed.json` against the mounted DB, or import via the PocketBase Admin UI).
+5. Keep `pb_hooks/data/pk_shops_202612.json` on the server alongside the hooks. Migration `1798321400_expand_pk_shops.js` imports its 788 listings. On a fresh server, the earlier OpenStreetMap seed in `tool/pakistan_shops_seed.json` is a separate import. See DOCUMENTATION.md for coverage and sources.
 6. Verify live endpoints:
    - `GET https://your-pocketbase-domain/api/health`
    - `GET https://your-pocketbase-domain/api/rates/pakistan` (returns today's Sarafa Bazaar 24K rate and rolls over daily at **12:00 PM PKT / 07:00 UTC**)

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../core/bill_calculator.dart';
+import '../../core/bill_numbers.dart';
+import '../../models/bill.dart';
 import '../../core/units.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/scanned_bill_data.dart';
@@ -7,7 +9,8 @@ import '../../services/bill_scan_service.dart';
 import '../../services/pocketbase_service.dart';
 
 class CompareScreen extends StatefulWidget {
-  const CompareScreen({super.key});
+  const CompareScreen({super.key, this.firstBill});
+  final SavedBill? firstBill;
 
   @override
   State<CompareScreen> createState() => _CompareScreenState();
@@ -31,7 +34,15 @@ class _CompareScreenState extends State<CompareScreen> {
   final _wastageB = TextEditingController(text: '2');
   final _stonesB = TextEditingController(text: '0');
 
+  final _resultKey = GlobalKey();
   CompareResult? _result;
+  bool _flatA = false;
+  bool _flatB = false;
+
+  void _invalidate() {
+    if (_result != null) setState(() => _result = null);
+  }
+
   bool _fetchingRate = false;
   GoldRateSnapshot? _rateSnapshot;
   bool _rateFetchFailed = false;
@@ -41,7 +52,38 @@ class _CompareScreenState extends State<CompareScreen> {
   @override
   void initState() {
     super.initState();
-    _loadRate(silent: true);
+    for (final c in [
+      _tola,
+      _masha,
+      _ratti,
+      _rateA,
+      _rateB,
+      _makingA,
+      _makingB,
+      _wastageA,
+      _wastageB,
+      _stonesA,
+      _stonesB
+    ]) {
+      c.addListener(_invalidate);
+    }
+    final bill = widget.firstBill;
+    final input = bill?.calculation;
+    if (input == null) {
+      _loadRate(silent: true);
+    } else {
+      _nameA.text = bill!.shopName;
+      final w = ScannedBillData(grams: input.weightGrams).resolvedWeight!;
+      _tola.text = _fmtNum(w.tola);
+      _masha.text = _fmtNum(w.masha);
+      _ratti.text = _fmtNum(w.ratti);
+      _karat = input.karat;
+      _rateA.text = _rateB.text = _fmtNum(input.ratePerTola24k);
+      _makingA.text = _fmtNum(input.makingAmount ?? input.makingPercent);
+      _flatA = input.makingAmount != null;
+      _wastageA.text = _fmtNum(input.wastagePercent);
+      _stonesA.text = _fmtNum(input.stonesCost);
+    }
   }
 
   @override
@@ -66,10 +108,12 @@ class _CompareScreenState extends State<CompareScreen> {
     super.dispose();
   }
 
-  double _n(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
+  double _n(TextEditingController c) {
+    if (c.text.trim().isEmpty) return 0;
+    return BillNumbers.parse(c.text) ?? double.nan;
+  }
 
-  String _fmtNum(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toString();
+  String _fmtNum(double v) => BillNumbers.format(v);
 
   Future<void> _loadRate({bool silent = false}) async {
     setState(() {
@@ -101,10 +145,12 @@ class _CompareScreenState extends State<CompareScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(s.scanQuoteSuccessMsg)),
       );
-    } on BillScanException catch (e) {
+    } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
+        SnackBar(
+            content:
+                Text(e is BillScanException ? e.message : s.scanFailedError)),
       );
     }
   }
@@ -116,9 +162,9 @@ class _CompareScreenState extends State<CompareScreen> {
     final wastageCtrl = isFirst ? _wastageA : _wastageB;
     final stonesCtrl = isFirst ? _stonesA : _stonesB;
 
-    // Update piece weight & karat from the first quote (or when karat/weight is present).
+    // Only the first quote sets the common piece.
     final weight = d.resolvedWeight;
-    if (weight != null && (isFirst || _n(_tola) == 0)) {
+    if (weight != null && isFirst) {
       _tola.text = _fmtNum(weight.tola);
       _masha.text = _fmtNum(weight.masha);
       _ratti.text = _fmtNum(weight.ratti);
@@ -127,35 +173,27 @@ class _CompareScreenState extends State<CompareScreen> {
 
     if (d.shopName != null) nameCtrl.text = d.shopName!;
     if (d.ratePerTola24k != null) {
-      rateCtrl.text = d.ratePerTola24k!.round().toString();
+      rateCtrl.text = _fmtNum(d.ratePerTola24k!);
     }
-    final makingPct = d.resolvedMakingPercent(
-      fallbackGrams: Units.toGrams(
-        tola: _n(_tola),
-        masha: _n(_masha),
-        ratti: _n(_ratti),
-      ),
-      fallbackKarat: _karat,
-      fallbackRate24k: _n(rateCtrl),
-    );
-    if (makingPct != null) makingCtrl.text = _fmtNum(makingPct);
-    if (d.wastagePercent != null) {
-      wastageCtrl.text = _fmtNum(d.wastagePercent!);
-    }
-    if (d.stonesCost != null) stonesCtrl.text = d.stonesCost!.round().toString();
-
-    if (isFirst) {
-      _scanNoteA = d.notes;
-    } else {
-      _scanNoteB = d.notes;
-    }
-
-    // Auto-compare immediately once both quotes have a 24K rate.
-    if (_n(_rateA) > 0 && _n(_rateB) > 0) {
-      _compare();
-    } else {
-      setState(() {});
-    }
+    final flat = d.makingPercent == null && d.makingAmount != null;
+    final making = d.makingPercent ?? d.makingAmount;
+    makingCtrl.text = making == null ? '' : _fmtNum(making);
+    wastageCtrl.text = _fmtNum(d.wastagePercent ?? 0);
+    stonesCtrl.text = _fmtNum(d.stonesCost ?? 0);
+    final note = [
+      AppStrings.of(context).reviewScan,
+      if (d.notes != null) d.notes!
+    ].join(' ');
+    setState(() {
+      _result = null;
+      if (isFirst) {
+        _flatA = flat;
+        _scanNoteA = note;
+      } else {
+        _flatB = flat;
+        _scanNoteB = note;
+      }
+    });
   }
 
   void _compare() {
@@ -168,7 +206,8 @@ class _CompareScreenState extends State<CompareScreen> {
       weightGrams: grams,
       karat: _karat,
       ratePerTola24k: _n(_rateA),
-      makingPercent: _n(_makingA),
+      makingPercent: _flatA ? 0 : _n(_makingA),
+      makingAmount: _flatA ? _n(_makingA) : null,
       wastagePercent: _n(_wastageA),
       stonesCost: _n(_stonesA),
     );
@@ -176,11 +215,31 @@ class _CompareScreenState extends State<CompareScreen> {
       weightGrams: grams,
       karat: _karat,
       ratePerTola24k: _n(_rateB),
-      makingPercent: _n(_makingB),
+      makingPercent: _flatB ? 0 : _n(_makingB),
+      makingAmount: _flatB ? _n(_makingB) : null,
       wastagePercent: _n(_wastageB),
       stonesCost: _n(_stonesB),
     );
-    setState(() => _result = BillCalculator.compare(quoteA, quoteB));
+    try {
+      if (_makingA.text.trim().isEmpty || _makingB.text.trim().isEmpty) {
+        throw ArgumentError();
+      }
+      final result = BillCalculator.compare(quoteA, quoteB);
+      FocusScope.of(context).unfocus();
+      setState(() => _result = result);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = _resultKey.currentContext;
+        if (target != null) {
+          Scrollable.ensureVisible(target,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic);
+        }
+      });
+    } on ArgumentError {
+      setState(() => _result = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.of(context).invalidBill)));
+    }
   }
 
   Widget _numField(String label, TextEditingController c) => TextField(
@@ -254,7 +313,12 @@ class _CompareScreenState extends State<CompareScreen> {
               _numField(s.ratePerTolaShort, rate),
               const SizedBox(height: 10),
               Row(children: [
-                Expanded(child: _numField(s.makingShort, making)),
+                Expanded(
+                    child: _numField(
+                        (making == _makingA ? _flatA : _flatB)
+                            ? s.flatMaking
+                            : s.makingShort,
+                        making)),
                 const SizedBox(width: 8),
                 Expanded(child: _numField(s.wastageShort, wastage)),
               ]),
@@ -273,20 +337,19 @@ class _CompareScreenState extends State<CompareScreen> {
             .titleSmall
             ?.copyWith(fontWeight: FontWeight.bold)
         : null;
-    final diff = a - b;
-    final diffText = diff.round() == 0
-        ? s.rs(0)
-        : '${diff > 0 ? '+' : '-'}${s.rs(diff.abs())}';
+    final diff = BillCalculator.difference(a, b);
+    final diffText =
+        diff == 0 ? s.rs(0) : '${diff > 0 ? '+' : '-'}${s.money(diff.abs())}';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
         Expanded(flex: 2, child: Text(label, style: style)),
         Expanded(
             flex: 2,
-            child: Text(s.rs(a), textAlign: TextAlign.end, style: style)),
+            child: Text(s.money(a), textAlign: TextAlign.end, style: style)),
         Expanded(
             flex: 2,
-            child: Text(s.rs(b), textAlign: TextAlign.end, style: style)),
+            child: Text(s.money(b), textAlign: TextAlign.end, style: style)),
         Expanded(
             flex: 2,
             child: Text(diffText, textAlign: TextAlign.end, style: style)),
@@ -307,14 +370,16 @@ class _CompareScreenState extends State<CompareScreen> {
     if (_rateSnapshot != null) {
       rateStatus = _rateSnapshot!.fromCache
           ? s.savedRateLoaded(_rateSnapshot!.rate24k)
-          : s.liveRateLoaded(_rateSnapshot!.rate24k);
+          : _rateSnapshot!.source == 'live_market'
+              ? s.rateSpotTag
+              : s.liveRateLoaded(_rateSnapshot!.rate24k);
     } else if (_rateFetchFailed) {
       rateStatus = s.rateFetchFailed;
     }
 
     String winnerText = '';
     if (r != null) {
-      if (r.difference.round() == 0) {
+      if (r.difference == 0) {
         winnerText = s.sameTotal;
       } else if (r.difference < 0) {
         winnerText = s.cheaperBy(labelA, r.savings);
@@ -340,9 +405,10 @@ class _CompareScreenState extends State<CompareScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: Padding(
@@ -362,6 +428,7 @@ class _CompareScreenState extends State<CompareScreen> {
                   ]),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<Karat>(
+                    key: ValueKey(_karat),
                     initialValue: _karat,
                     decoration: InputDecoration(
                       labelText: s.karat,
@@ -372,7 +439,10 @@ class _CompareScreenState extends State<CompareScreen> {
                       for (final k in Karat.values)
                         DropdownMenuItem(value: k, child: Text(k.label))
                     ],
-                    onChanged: (k) => setState(() => _karat = k ?? Karat.k22),
+                    onChanged: (k) => setState(() {
+                      _karat = k ?? Karat.k22;
+                      _result = null;
+                    }),
                   ),
                   if (rateStatus != null) ...[
                     const SizedBox(height: 8),
@@ -415,6 +485,7 @@ class _CompareScreenState extends State<CompareScreen> {
           if (r != null) ...[
             const SizedBox(height: 16),
             Card(
+              key: _resultKey,
               color: Theme.of(context).colorScheme.secondaryContainer,
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -459,7 +530,7 @@ class _CompareScreenState extends State<CompareScreen> {
               ),
             ),
           ],
-        ],
+        ]),
       ),
     );
   }

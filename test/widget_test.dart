@@ -5,12 +5,17 @@ import 'package:zewar_hisaab/features/auth/auth_screen.dart';
 import 'package:zewar_hisaab/features/bill_check/bill_check_screen.dart';
 import 'package:zewar_hisaab/features/compare/compare_screen.dart';
 import 'package:zewar_hisaab/features/home/home_screen.dart';
+import 'package:zewar_hisaab/features/shops/map_clustering.dart';
+import 'package:zewar_hisaab/features/shops/shops_map_screen.dart';
 import 'package:zewar_hisaab/features/splash/splash_screen.dart';
 import 'package:zewar_hisaab/main.dart';
 import 'package:zewar_hisaab/models/gold_shop.dart';
 import 'package:zewar_hisaab/models/scanned_bill_data.dart';
 import 'package:zewar_hisaab/services/locale_service.dart';
+import 'package:zewar_hisaab/services/shop_service.dart';
+import 'package:zewar_hisaab/services/shop_catalog.dart';
 import 'package:zewar_hisaab/services/theme_service.dart';
+import 'package:latlong2/latlong.dart';
 
 void main() {
   setUp(() async {
@@ -195,5 +200,123 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: BillCheckScreen()));
     await tester.pump();
     expect(find.text('Scan bill (Photo / PDF)'), findsOneWidget);
+  });
+
+  test('GoldShop geodesic distance, formatting, phone parsing, and city detection',
+      () {
+    // Rang Mahal (31.5761, 74.3168) to Liberty Market (31.5112, 74.3414) ~ 7.58 km
+    final distM = GoldShop.haversineMeters(31.5761, 74.3168, 31.5112, 74.3414);
+    expect(distM, inInclusiveRange(7400, 7800));
+    expect(GoldShop.formatDistance(420), '420 m');
+    expect(GoldShop.formatDistance(distM), '7.6 km');
+    expect(GoldShop.formatDistance(24800), '25 km');
+
+    const shop = GoldShop(
+      id: 's1',
+      name: 'Al-Haram Jewellers',
+      city: 'Lahore',
+      address: 'Liberty Market, Lahore',
+      latitude: 31.5112,
+      longitude: 74.3414,
+      phone: '+92 42 3575-1234 / 0300-1112233',
+    );
+    expect(shop.hasPhone, isTrue);
+    expect(shop.primaryPhone, '+924235751234');
+    expect(ShopService.nearestCityName(31.52, 74.34), 'Lahore');
+    expect(ShopService.nearestCityName(24.86, 67.01), 'Karachi');
+    expect(ShopService.nearestCityName(33.71, 73.05), 'Islamabad');
+
+    const route = ShopRouteResult(
+      points: [LatLng(31.5761, 74.3168), LatLng(31.5112, 74.3414)],
+      distanceMeters: 9400,
+      durationSeconds: 1140,
+    );
+    expect(route.formattedDistance, '9.4 km');
+    expect(route.formattedDuration, '19 min');
+  });
+
+  test('MapClusterer groups nearby shops at low zoom and unclusters at street zoom',
+      () {
+    const shops = [
+      GoldShop(
+        id: 'lhr_1',
+        name: 'Shop 1',
+        city: 'Lahore',
+        address: 'Shah Alam',
+        latitude: 31.5761,
+        longitude: 74.3168,
+        averageRating: 4.8,
+        reviewCount: 4,
+      ),
+      GoldShop(
+        id: 'lhr_2',
+        name: 'Shop 2',
+        city: 'Lahore',
+        address: 'Rang Mahal',
+        latitude: 31.5768,
+        longitude: 74.3175,
+        averageRating: 4.2,
+        reviewCount: 2,
+      ),
+      GoldShop(
+        id: 'khi_1',
+        name: 'Karachi Saddar',
+        city: 'Karachi',
+        address: 'Saddar',
+        latitude: 24.8532,
+        longitude: 67.0011,
+      ),
+    ];
+
+    // At zoom 10, the two adjacent Lahore shops cluster into 1 node + 1 Karachi node.
+    final zoomedOut = MapClusterer.cluster(shops, 10.0);
+    expect(zoomedOut.length, 2);
+    final clusterNode = zoomedOut.firstWhere((n) => n.isCluster);
+    expect(clusterNode.count, 2);
+    expect(clusterNode.bestRating, 4.8);
+
+    // Keeping lhr_1 selected keeps it unclustered even at zoom 10.
+    final withSelected =
+        MapClusterer.cluster(shops, 10.0, selectedShopId: 'lhr_1');
+    expect(withSelected.length, 3);
+    expect(withSelected.every((n) => !n.isCluster), isTrue);
+
+    // At street zoom (>= 15), every shop renders individually.
+    final streetZoom = MapClusterer.cluster(shops, 16.0);
+    expect(streetZoom.length, 3);
+    expect(streetZoom.every((n) => !n.isCluster), isTrue);
+  });
+
+  testWidgets('ShopsMapScreen renders Google-Maps-style controls, filters, and carousel',
+      (WidgetTester tester) async {
+    // The large offline asset decodes on an isolate, outside the test clock.
+    await tester.runAsync(ShopCatalog.load);
+    await tester.pumpWidget(const ZewarApp(home: ShopsMapScreen()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Floating search pill & filter chips
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('Nearest'), findsOneWidget);
+    expect(find.text('4.0★+'), findsOneWidget);
+    expect(find.text('Has phone'), findsOneWidget);
+
+    // Tapping the sort chip toggles from Nearest -> Top rated
+    await tester.tap(find.text('Nearest'));
+    await tester.pump();
+    expect(find.text('Top rated'), findsOneWidget);
+
+    // Floating map action buttons (Layers, GPS My Location, Add shop)
+    expect(find.byIcon(Icons.layers_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.location_searching_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.add_business_outlined), findsOneWidget);
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.location_city), findsOneWidget);
+    // Opening the Map Layers picker displays the available map styles
+    await tester.tap(find.byIcon(Icons.layers_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Satellite'), findsOneWidget);
+    expect(find.text('Modern'), findsOneWidget);
   });
 }

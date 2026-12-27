@@ -11,17 +11,23 @@ Zewar Hisaab is a Flutter Android application built for Pakistani gold jewellery
 
 ## Key Features
 
-- **Bill Checker:** Enter weight (`tola / masha / ratti`), karat (`24K / 22K / 21K / 18K`), 24K rate per tola, making charges (`%`), wastage (`%`), stones cost, and the shop's printed total to see an exact breakdown and any overcharge difference. Works completely offline.
-- **Photo & PDF Bill/Quote Scanner:** Upload a camera photo, gallery image, or PDF receipt in **Check a bill** or **Compare shops** to auto-fill values via server-side Gemini extraction while Dart performs all exact arithmetic.
+- **Bill Checker:** Enter weight (`tola / masha / ratti`), karat (`24K / 22K / 21K / 18K`), 24K rate per tola, making charges (percentage or flat rupee fee), wastage (`%`), stones cost, and the shop's printed total to see an exact breakdown and any overcharge difference. Works completely offline.
+- **Photo & PDF Bill/Quote Scanner:** Upload a camera photo, gallery image, or PDF receipt in **Check a bill** or **Compare shops** to auto-fill values via server-side Gemini extraction while Dart performs the calculations.
 - **Compare Shops:** Compare quotes from two jewellers side by side for the same jewellery piece to see which quote is cheaper and by how much.
 - **Daily Pakistan Sarafa Bazaar Rates:** Live daily **24K, 22K, 21K, 18K** gold (per tola, 10 grams, and 1 gram) and **Silver (Chandi)** rates that automatically roll over every day at **12:00 PM PKT (noon)** with offline caching.
-- **Gold Shops Map & Community Reviews:** Interactive OpenStreetMap (`flutter_map`, no paid Maps API key required) with **357+ Pakistani jewellery shops & Sarafa Bazaars**, city filters, zoom-aware markers, pin-drop shop submission, and shared user star ratings & written reviews.
+- **Gold Shops Map & Community Reviews:** Google-Maps-style interactive experience (`flutter_map`, no paid Maps API key required) with **1,145 jewellery shop and bazaar listings across 144 Pakistani cities and towns (December 2026 snapshot)**, 5 map layers (Streets, Modern, Detailed OSM, Satellite, Dark), live GPS blue-dot accuracy halo, Web-Mercator marker clustering, in-app OSRM road route polylines & Drive/Walk ETA, 1-tap external Google Maps navigation & phone calling, Nominatim Pakistan place autocomplete, live **"Search this area"** Overpass discovery, precision crosshair pin-picker with reverse geocoding, and shared star ratings & breakdown histograms.
+- **Find and save jewellers:** Tap **City** to search towns and see listing counts. Search across name, area and city together. Tap the bookmark on a shop card or list row to save it on this device, including shops discovered through OpenStreetMap. Use **Saved** to revisit them. **Distance** draws a fixed 1–25 km search circle around your GPS position or the map center if GPS is unavailable. Choose the distance again to recenter it.
 - **Zewar AI Assistant:** Explains Pakistani jewellery terms (`banwai`, `wastage`, `kaat`, `tola`, `karat`) and app usage in English, Urdu, or Roman Urdu, with multi-turn context and a **Report** button on every AI response.
-- **Account & Cloud Backup:** Sign in or create an account (with required name and avatar photo) to back up and sync saved bills privately across devices.
+- **Account & Cloud Backup:** Open **Account & Backup → Edit profile** to change your name, photo or password. Tap a saved bill to review it, then **Edit bill → Check bill → Save changes** to update the same record. Use **Compare shops** on a receipt to prefill the first quote. Older records retain their original summary until you enter a full breakdown.
+- **Offline bills:** New bills work offline. Use the import button in your account to move guest bills into that account. Signed-in edits that could not upload are kept on the phone for **Backup & Sync**.
 - **English & Urdu (RTL) + Light & Dark Themes:** Instant language toggle (`اردو` / `EN`) with automatic RTL layout, plus bridal maroon & antique gold Material 3 Light and Dark themes.
 - **Monetization Ready:** Google Mobile Ads banner integration + Google Play Billing one-time **Remove Ads (Pro)** non-consumable purchase and restore flow.
 
 ---
+
+## Map data
+
+The December 2026 expansion includes 757 listings from [Overture Maps Places](https://docs.overturemaps.org/guides/places/) and 31 from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Tap the map attribution to see the sources and license. Locations and phone numbers come from public data and may be outdated. Confirm the shop before travelling.
 
 ## Tech Stack
 
