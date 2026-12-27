@@ -9,7 +9,7 @@ const _ua = 'com.example.zewar_hisaab';
 
 /// Attribution text for [style].
 String mapAttribution(MapLayerStyle style) => switch (style) {
-      MapLayerStyle.googleLike => '© CARTO · © OpenStreetMap contributors',
+      MapLayerStyle.googleLike => '© Esri · © OpenStreetMap contributors',
       MapLayerStyle.modern => '© Esri · © OpenStreetMap contributors',
       MapLayerStyle.standard => '© OpenStreetMap contributors',
       MapLayerStyle.satellite => '© Esri World Imagery · Labels © Esri',
@@ -36,13 +36,10 @@ List<Widget> buildBaseTileLayers(MapLayerStyle style) {
       );
 
   return switch (style) {
-    // Cleaner Google-like map style: CartoDB Voyager soft pastel theme & clear street hierarchy
+    // Google-like street style from Esri World Street Map (key-less). CARTO
+    // basemaps now require an API key and return a watermark without one.
     MapLayerStyle.googleLike => [
-        layer(
-          'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-          subdomains: ['a', 'b', 'c', 'd'],
-          maxNative: 20,
-        ),
+        layer('$_esri/World_Street_Map/MapServer/tile/{z}/{y}/{x}'),
       ],
     // English labels, soft grey roads – Esri Topo.
     MapLayerStyle.modern => [

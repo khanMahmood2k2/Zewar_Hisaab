@@ -303,6 +303,17 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       _hasTypedInActiveField = false;
     });
     _fetchRoutesIfReady();
+    // Flutter restores focus to the previous field after the picker closes;
+    // drop it again so the keyboard does not cover the route results.
+    for (final delay in const [0, 350]) {
+      Future<void>.delayed(Duration(milliseconds: delay), () {
+        if (!mounted) return;
+        FocusManager.instance.primaryFocus?.unfocus();
+        if (_activeSearchField.isNotEmpty) {
+          setState(() => _activeSearchField = '');
+        }
+      });
+    }
   }
 
   void _finishSelection({required bool startNav}) {
