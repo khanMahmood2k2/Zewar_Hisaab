@@ -1,3 +1,4 @@
+import 'package:pocketbase/pocketbase.dart' show ClientException;
 import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_strings.dart';
 import '../../services/chat_service.dart';
@@ -60,12 +61,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send([String? preset]) async {
     final s = AppStrings.of(context);
     final q = (preset ?? _input.text).trim();
-    if (q.isEmpty || _busy) return;
+    if (q.isEmpty || !PocketBaseService.instance.signedIn || _busy) return;
     if (preset == null) _input.clear();
 
-    // Send up to the last 6 completed turns as context for follow-ups.
+    // Send up to the last 3 completed exchanges as context for follow-ups.
     final history = _messages
-        .take(_messages.length)
         .skip(_messages.length > 6 ? _messages.length - 6 : 0)
         .map((m) => {
               'role': m.user ? 'user' : 'model',
@@ -82,10 +82,29 @@ class _ChatScreenState extends State<ChatScreen> {
     String a;
     try {
       a = _cleanText(await _service.ask(q, history: history));
-    } catch (_) {
-      a = PocketBaseService.instance.signedIn
-          ? s.chatReachError
-          : s.chatSignInRequired;
+      if (a.isEmpty) throw const FormatException('Empty answer');
+    } catch (error) {
+      if (!mounted) return;
+      final status = error is ClientException ? error.statusCode : 0;
+      if (status == 401) PocketBaseService.instance.signOut();
+      final message = switch (status) {
+        401 || 403 => s.chatSignInRequired,
+        429 => s.isUrdu
+            ? 'کچھ دیر بعد دوبارہ کوشش کریں۔'
+            : 'Too many requests. Please try again later.',
+        400 || 422 => s.isUrdu
+            ? 'سوال مختصر یا تبدیل کر کے دوبارہ پوچھیں۔'
+            : 'Try shortening or rephrasing the question.',
+        _ => s.chatReachError,
+      };
+      setState(() {
+        _messages.removeLast();
+        _busy = false;
+        if (_input.text.isEmpty) _input.text = q;
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      return;
     }
     if (mounted) {
       setState(() {
@@ -238,8 +257,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         for (final suggestion in s.chatSuggestions)
                           ActionChip(
                             label: Text(suggestion),
-                            onPressed:
-                                _busy ? null : () => _send(suggestion),
+                            onPressed: !signedIn || _busy
+                                ? null
+                                : () => _send(suggestion),
                           ),
                       ],
                     ),
@@ -282,8 +302,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   if (!m.user) ...[
                                     const SizedBox(height: 4),
                                     Align(
-                                      alignment:
-                                          AlignmentDirectional.centerEnd,
+                                      alignment: AlignmentDirectional.centerEnd,
                                       child: TextButton.icon(
                                         onPressed: m.reported
                                             ? null
@@ -296,8 +315,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                         ),
                                         label: Text(
                                           m.reported ? s.reported : s.report,
-                                          style:
-                                              const TextStyle(fontSize: 12),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
                                         style: TextButton.styleFrom(
                                           visualDensity: VisualDensity.compact,
@@ -338,8 +356,11 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: TextField(
                   controller: _input,
+                  enabled: signedIn,
+                  maxLength: 500,
                   textInputAction: TextInputAction.send,
                   decoration: InputDecoration(
+                    counterText: "",
                     hintText: s.chatHint,
                     border: const OutlineInputBorder(),
                   ),
@@ -348,7 +369,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               const SizedBox(width: 6),
               IconButton.filled(
-                onPressed: _busy ? null : () => _send(),
+                onPressed: !signedIn || _busy ? null : () => _send(),
                 icon: const Icon(Icons.send),
               ),
             ]),

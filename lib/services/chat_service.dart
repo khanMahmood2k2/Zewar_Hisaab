@@ -18,8 +18,12 @@ class ChatService {
         'question': question,
         if (history.isNotEmpty) 'history': history,
       },
-    );
-    return (res['answer'] as String?) ?? 'No answer. Please try again.';
+    ).timeout(const Duration(seconds: 28));
+    final answer = res['answer'];
+    if (answer is! String || answer.trim().isEmpty) {
+      throw const FormatException('Missing chat answer');
+    }
+    return answer.trim();
   }
 
   /// Reports an inaccurate or unsafe AI response to PocketBase, falling back to
@@ -39,11 +43,14 @@ class ChatService {
     };
 
     try {
-      await PocketBaseService.instance.pb.send(
-        '/api/chat/report',
-        method: 'POST',
-        body: payload,
-      );
+      final result = await PocketBaseService.instance.pb
+          .send(
+            '/api/chat/report',
+            method: 'POST',
+            body: payload,
+          )
+          .timeout(const Duration(seconds: 10));
+      if (result['ok'] != true) throw const FormatException('Report failed');
       return true;
     } catch (_) {
       final prefs = await SharedPreferences.getInstance();
