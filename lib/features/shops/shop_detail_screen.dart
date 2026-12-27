@@ -31,6 +31,8 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
 
   late GoldShop _shop = widget.shop;
   LatLng? _userPoint;
+  LatLng? _routeFromPoint;
+  String? _routeFromText;
   ShopRouteResult? _route;
   TravelMode _travelMode = TravelMode.driving;
   bool _loadingRoute = false;
@@ -106,6 +108,8 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
     if (!mounted) return;
     setState(() {
       _route = route;
+      _routeFromPoint = origin;
+      _routeFromText = 'Your location';
       _loadingRoute = false;
     });
     if (route.points.length >= 2) {
@@ -126,8 +130,9 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => DirectionsScreen(
-          initialFrom: _userPoint,
-          initialFromText: _userPoint != null ? 'Your location' : null,
+          initialFrom: _routeFromPoint ?? _userPoint,
+          initialFromText: _routeFromText ??
+              (_userPoint != null ? 'Your location' : null),
           initialTo: _shop.point,
           initialToText: _shop.name,
           userGps: _userPoint != null
@@ -149,6 +154,8 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
       setState(() {
         _route = result.route;
         _travelMode = result.mode;
+        _routeFromPoint = result.fromLocation;
+        _routeFromText = result.fromText;
       });
       if (result.route.points.length >= 2) {
         try {
@@ -503,6 +510,40 @@ class _ShopDetailScreenState extends State<ShopDetailScreen> {
                       ),
                     MarkerLayer(
                       markers: [
+                        if (_route != null &&
+                            _routeFromPoint != null &&
+                            (_userPoint == null ||
+                                GoldShop.haversineMeters(
+                                      _routeFromPoint!.latitude,
+                                      _routeFromPoint!.longitude,
+                                      _userPoint!.latitude,
+                                      _userPoint!.longitude,
+                                    ) >=
+                                    25))
+                          Marker(
+                            point: _routeFromPoint!,
+                            width: 28,
+                            height: 28,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.green.shade700,
+                                border:
+                                    Border.all(color: Colors.white, width: 2.5),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black38,
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.trip_origin_rounded,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
                         if (_userPoint != null)
                           Marker(
                             point: _userPoint!,

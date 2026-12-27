@@ -94,11 +94,15 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
   MapLayerStyle? _layerOverride;
 
   UserGpsLocation? _userGps;
+  double? _userHeading;
   bool _locatingGps = false;
 
   GoldShop? _selectedShop;
   ShopRouteResult? _activeRoute;
   GoldShop? _routeTargetShop;
+  LatLng? _routeFromPoint;
+  String? _routeFromText;
+  String? _routeToText;
   TravelMode _travelMode = TravelMode.driving;
   bool _loadingRoute = false;
 
@@ -170,6 +174,7 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
         _currentZoom == 5.25;
     setState(() {
       _userGps = loc;
+      if (loc.heading != null) _userHeading = loc.heading;
       if (untouched) _selectedShop = _filteredShops.firstOrNull;
     });
     if (untouched) _animateMapTo(loc.point, 13.4);
@@ -458,6 +463,18 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
     if (!mounted) return;
     setState(() {
       _activeRoute = route;
+      _routeFromPoint = origin;
+      _routeFromText = _userGps != null &&
+              GoldShop.haversineMeters(
+                    origin!.latitude,
+                    origin.longitude,
+                    _userGps!.latitude,
+                    _userGps!.longitude,
+                  ) <
+                  25
+          ? 'Your location'
+          : 'Selected location';
+      _routeToText = shop.name;
       _loadingRoute = false;
     });
 
@@ -502,8 +519,8 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
         builder: (_) => DirectionsScreen(
           initialFrom: originPt,
           initialFromText: originTxt,
-          initialTo: targetShop?.point,
-          initialToText: targetShop?.name,
+          initialTo: targetShop?.point ?? _activeRoute?.points.last,
+          initialToText: targetShop?.name ?? _routeToText,
           userGps: gps,
           allShops: _allShops,
         ),
@@ -513,6 +530,11 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
     if (result == null || !mounted) return;
 
     if (result.startNav) {
+      setState(() {
+        _routeFromPoint = result.fromLocation;
+        _routeFromText = result.fromText;
+        _routeToText = result.toText;
+      });
       _startLiveNavigation(
         route: result.route,
         mode: result.mode,
@@ -524,6 +546,9 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
         _activeRoute = result.route;
         _travelMode = result.mode;
         _routeTargetShop = targetShop;
+        _routeFromPoint = result.fromLocation;
+        _routeFromText = result.fromText;
+        _routeToText = result.toText;
       });
       if (result.route.points.length >= 2) {
         try {
@@ -604,12 +629,22 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
           setState(() => _navStatus = AppStrings.of(context).locatingMsg);
           return;
         }
+        final gpsHeading = (position.heading.isFinite &&
+                position.heading >= 0 &&
+                position.heading <= 360 &&
+                (position.heading > 0 || position.speed >= 0.5))
+            ? position.heading
+            : null;
         final gps = UserGpsLocation(
           latitude: position.latitude,
           longitude: position.longitude,
           accuracyMeters: position.accuracy,
+          heading: gpsHeading,
         );
-        setState(() => _userGps = gps);
+        setState(() {
+          _userGps = gps;
+          if (gpsHeading != null) _userHeading = gpsHeading;
+        });
         if (!_userPannedAwayFromNav) _animateMapTo(gps.point, 17);
         _advanceJourney(journey, gps);
       }, onError: (Object _) => unavailable(), onDone: unavailable);
@@ -682,6 +717,9 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
     setState(() {
       _activeRoute = null;
       _routeTargetShop = null;
+      _routeFromPoint = null;
+      _routeFromText = null;
+      _routeToText = null;
       _progress = null;
       _isNavigating = false;
       _navRoute = null;
@@ -794,6 +832,9 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
       _pickingLocation = true;
       _activeRoute = null;
       _routeTargetShop = null;
+      _routeFromPoint = null;
+      _routeFromText = null;
+      _routeToText = null;
     });
     if (_currentZoom < 14) {
       final target = _userGps?.point ?? _cameraCenter;
@@ -1040,6 +1081,88 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  double _bearingDegrees(LatLng from, LatLng to) {
+    final lat1 = from.latitude * math.pi / 180.0;
+    final lat2 = to.latitude * math.pi / 180.0;
+    final dLon = (to.longitude - from.longitude) * math.pi / 180.0;
+    final y = math.sin(dLon) * math.cos(lat2);
+    final x = math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+    return (math.atan2(y, x) * 180.0 / math.pi + 360.0) % 360.0;
+  }
+
+  /// Returns the direction (degrees clockwise from north) the user arrow
+  /// should point: live GPS heading first, otherwise bearing along the active
+  /// route segment / next step so the arrow immediately points where you're
+  /// heading when starting navigation or viewing directions.
+  double? _effectiveUserHeading() {
+    final gps = _userGps;
+    if (gps == null) return null;
+    if (_userHeading != null) return _userHeading;
+    if (gps.heading != null) return gps.heading;
+
+    final route = _isNavigating ? _navRoute : _activeRoute;
+    if (route != null && route.points.length >= 2) {
+      if (_isNavigating && _currentNavStepIndex + 1 < route.steps.length) {
+        final nextLoc = route.steps[_currentNavStepIndex + 1].location;
+        if (GoldShop.haversineMeters(
+              gps.latitude,
+              gps.longitude,
+              nextLoc.latitude,
+              nextLoc.longitude,
+            ) >
+            3) {
+          return _bearingDegrees(gps.point, nextLoc);
+        }
+      }
+      for (final pt in route.points.skip(1)) {
+        if (GoldShop.haversineMeters(
+              gps.latitude,
+              gps.longitude,
+              pt.latitude,
+              pt.longitude,
+            ) >
+            8) {
+          return _bearingDegrees(gps.point, pt);
+        }
+      }
+    }
+
+    if (_isNavigating && _navDestinationPoint != null) {
+      return _bearingDegrees(gps.point, _navDestinationPoint!);
+    }
+    return null;
+  }
+
+  Widget _buildUserLocationMarker() {
+    final heading = _effectiveUserHeading();
+    if (heading == null && !_isNavigating) {
+      return Center(
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFF1A73E8),
+            border: Border.all(color: Colors.white, width: 3),
+            boxShadow: const [
+              BoxShadow(color: Colors.black38, blurRadius: 6),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final angleRad = (heading ?? 0) * math.pi / 180.0;
+    return Transform.rotate(
+      angle: angleRad,
+      child: CustomPaint(
+        size: const Size(68, 68),
+        painter: _NavigationArrowPainter(isNavigating: _isNavigating),
       ),
     );
   }
@@ -1452,10 +1575,24 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
   Widget _buildActiveRouteBanner(AppStrings s) {
     final route = _activeRoute;
     final target = _routeTargetShop;
-    if ((route == null && !_loadingRoute) || target == null) {
+    final destinationName = target?.name ?? _routeToText;
+    if ((route == null && !_loadingRoute) || destinationName == null) {
       return const SizedBox.shrink();
     }
     final scheme = Theme.of(context).colorScheme;
+    final hasCustomOrigin = _routeFromPoint != null &&
+        (_userGps == null ||
+            GoldShop.haversineMeters(
+                  _routeFromPoint!.latitude,
+                  _routeFromPoint!.longitude,
+                  _userGps!.latitude,
+                  _userGps!.longitude,
+                ) >=
+                25);
+    final routeLabel = hasCustomOrigin && (_routeFromText?.isNotEmpty ?? false)
+        ? '${_routeFromText!} → $destinationName'
+        : destinationName;
+    final destPoint = target?.point ?? route?.points.last;
 
     return Material(
       color: scheme.surface,
@@ -1466,47 +1603,64 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         child: Row(
           children: [
-            Icon(
-              _travelMode == TravelMode.walking
-                  ? Icons.directions_walk_rounded
-                  : Icons.directions_car_rounded,
-              color: scheme.primary,
-            ),
-            const SizedBox(width: 10),
             Expanded(
-              child: _loadingRoute
-                  ? Text(
-                      '${target.name}...',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${route!.formattedDuration} (${route.formattedDistance})',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(color: scheme.primary),
-                        ),
-                        Text(
-                          target.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _openDirectionsScreen(
+                  targetShop: target,
+                  fromPoint: _routeFromPoint,
+                  fromText: _routeFromText,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      switch (_travelMode) {
+                        TravelMode.driving => Icons.directions_car_rounded,
+                        TravelMode.cycling => Icons.two_wheeler_rounded,
+                        TravelMode.walking => Icons.directions_walk_rounded,
+                      },
+                      color: scheme.primary,
                     ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _loadingRoute
+                          ? Text(
+                              '$destinationName...',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${route!.formattedDuration} (${route.formattedDistance})',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(color: scheme.primary),
+                                ),
+                                Text(
+                                  routeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+            const SizedBox(width: 6),
             ElevatedButton.icon(
-              onPressed: route != null
+              onPressed: route != null && destPoint != null
                   ? () => _startLiveNavigation(
                         route: route,
                         mode: _travelMode,
-                        toText: target.name,
-                        destinationPoint: target.point,
+                        toText: destinationName,
+                        destinationPoint: destPoint,
                       )
                   : null,
               icon: const Icon(Icons.navigation_rounded, size: 16),
@@ -1526,6 +1680,9 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
               onPressed: () => setState(() {
                 _activeRoute = null;
                 _routeTargetShop = null;
+                _routeFromPoint = null;
+                _routeFromText = null;
+                _routeToText = null;
               }),
               icon: const Icon(Icons.close, size: 18),
             ),
@@ -1750,15 +1907,24 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
                 MarkerLayer(
                   rotate: true,
                   markers: [
-                    if (_userGps != null)
+                    if (_activeRoute != null &&
+                        _routeFromPoint != null &&
+                        (_userGps == null ||
+                            GoldShop.haversineMeters(
+                                  _routeFromPoint!.latitude,
+                                  _routeFromPoint!.longitude,
+                                  _userGps!.latitude,
+                                  _userGps!.longitude,
+                                ) >=
+                                25))
                       Marker(
-                        point: _userGps!.point,
-                        width: 26,
-                        height: 26,
+                        point: _routeFromPoint!,
+                        width: 34,
+                        height: 34,
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFF1A73E8),
+                            color: Colors.green.shade700,
                             border: Border.all(color: Colors.white, width: 3),
                             boxShadow: const [
                               BoxShadow(
@@ -1767,7 +1933,20 @@ class _ShopsMapScreenState extends State<ShopsMapScreen>
                               ),
                             ],
                           ),
+                          child: const Icon(
+                            Icons.trip_origin_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                         ),
+                      ),
+                    if (_userGps != null)
+                      Marker(
+                        point: _userGps!.point,
+                        rotate: false,
+                        width: 68,
+                        height: 68,
+                        child: _buildUserLocationMarker(),
                       ),
                     if (_isNavigating)
                       Marker(
@@ -2525,4 +2704,67 @@ class _PinPointerPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PinPointerPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+/// Google Maps-style directional arrow puck pointing straight up (0° north);
+/// rotated by the caller to match live GPS heading or route bearing.
+class _NavigationArrowPainter extends CustomPainter {
+  const _NavigationArrowPainter({required this.isNavigating});
+  final bool isNavigating;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+
+    // Translucent forward-facing direction cone.
+    final coneRect = Rect.fromCircle(center: center, radius: size.width * 0.46);
+    final conePaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0xFF1A73E8).withValues(alpha: 0.42),
+          const Color(0xFF1A73E8).withValues(alpha: 0.0),
+        ],
+      ).createShader(coneRect);
+    final conePath = Path()
+      ..moveTo(center.dx, center.dy)
+      ..arcTo(coneRect, -math.pi / 2 - math.pi / 5.5, math.pi / 2.75, false)
+      ..close();
+    canvas.drawPath(conePath, conePaint);
+
+    // Drop shadow for puck clarity.
+    canvas.drawCircle(
+      center.translate(0, 1.5),
+      isNavigating ? 15.5 : 13.0,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.25)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+
+    if (isNavigating) {
+      // Crisp white puck + blue navigation arrow chevron.
+      final outer = isNavigating ? 15.0 : 13.0;
+      canvas.drawCircle(center, outer, Paint()..color = Colors.white);
+      final arrow = Path()
+        ..moveTo(center.dx, center.dy - 9.5)
+        ..lineTo(center.dx + 7.5, center.dy + 7.5)
+        ..lineTo(center.dx, center.dy + 3.2)
+        ..lineTo(center.dx - 7.5, center.dy + 7.5)
+        ..close();
+      canvas.drawPath(arrow, Paint()..color = const Color(0xFF1A73E8));
+    } else {
+      // Classic blue dot with a crisp white directional pointer tip.
+      final pointer = Path()
+        ..moveTo(center.dx, center.dy - 17)
+        ..lineTo(center.dx + 6.5, center.dy - 7)
+        ..lineTo(center.dx - 6.5, center.dy - 7)
+        ..close();
+      canvas.drawPath(pointer, Paint()..color = const Color(0xFF1A73E8));
+      canvas.drawCircle(center, 11.5, Paint()..color = Colors.white);
+      canvas.drawCircle(center, 8.8, Paint()..color = const Color(0xFF1A73E8));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _NavigationArrowPainter oldDelegate) =>
+      oldDelegate.isNavigating != isNavigating;
 }

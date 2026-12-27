@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../l10n/app_strings.dart';
 import '../../models/gold_shop.dart';
 import '../../services/shop_service.dart';
 import '../../theme/app_colors.dart';
+import 'map_tiles.dart';
 
 class DirectionsResult {
   const DirectionsResult({
@@ -59,6 +61,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   LatLng? _toPoint;
   String _toLabel = '';
 
+  UserGpsLocation? _userGps;
+  bool _locatingGps = false;
+
   TravelMode _mode = TravelMode.driving;
   List<ShopRouteResult> _routes = [];
   int _selectedRouteIndex = 0;
@@ -69,19 +74,22 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   bool _searchingPlaces = false;
   Timer? _debounceTimer;
   String _activeSearchField = ''; // 'from' or 'to'
+  bool _hasTypedInActiveField = false;
 
   int? _expandedStepRouteIndex;
 
   @override
   void initState() {
     super.initState();
+    _userGps = widget.userGps;
 
-    if (widget.userGps != null) {
-      _fromPoint = widget.userGps!.point;
-      _fromLabel = widget.initialFromText ?? 'Your location';
-    } else if (widget.initialFrom != null) {
+    // Respect an explicitly passed custom origin first; otherwise fall back to GPS.
+    if (widget.initialFrom != null) {
       _fromPoint = widget.initialFrom;
       _fromLabel = widget.initialFromText ?? 'Selected location';
+    } else if (_userGps != null) {
+      _fromPoint = _userGps!.point;
+      _fromLabel = widget.initialFromText ?? 'Your location';
     } else {
       _fromLabel = '';
     }
@@ -100,8 +108,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       if (_fromFocus.hasFocus) {
         setState(() {
           _activeSearchField = 'from';
+          _hasTypedInActiveField = false;
+          _suggestions = [];
         });
-        _onSearchChanged(_fromCtrl.text);
       }
     });
 
@@ -109,8 +118,9 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       if (_toFocus.hasFocus) {
         setState(() {
           _activeSearchField = 'to';
+          _hasTypedInActiveField = false;
+          _suggestions = [];
         });
-        _onSearchChanged(_toCtrl.text);
       }
     });
 
@@ -159,6 +169,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
   }
 
   void _onSearchChanged(String text) {
+    _hasTypedInActiveField = true;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 350), () async {
       if (!mounted) return;
@@ -192,6 +203,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
 
       _suggestions = [];
       _activeSearchField = '';
+      _hasTypedInActiveField = false;
     });
     _fetchRoutesIfReady();
   }
@@ -208,6 +220,7 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       }
       _suggestions = [];
       _activeSearchField = '';
+      _hasTypedInActiveField = false;
     });
     _fetchRoutesIfReady();
   }
@@ -224,18 +237,70 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
       }
       _suggestions = [];
       _activeSearchField = '';
+      _hasTypedInActiveField = false;
     });
     _fetchRoutesIfReady();
   }
 
-  void _selectCurrentGpsAsFrom() {
-    if (widget.userGps == null) return;
+  Future<void> _selectCurrentGpsAsField(String field) async {
+    final s = AppStrings.of(context);
+    var gps = _userGps;
+    if (gps == null) {
+      setState(() => _locatingGps = true);
+      gps = await ShopService.instance
+          .getCurrentLocation(requestPermission: true);
+      if (!mounted) return;
+      setState(() => _locatingGps = false);
+      if (gps == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(s.locationUnavailableMsg)),
+        );
+        return;
+      }
+      _userGps = gps;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
-      _fromPoint = widget.userGps!.point;
-      _fromCtrl.text = 'Your location';
+      if (field == 'from') {
+        _fromPoint = gps!.point;
+        _fromCtrl.text = s.yourLocationLabel;
+      } else {
+        _toPoint = gps!.point;
+        _toCtrl.text = s.yourLocationLabel;
+      }
       _suggestions = [];
       _activeSearchField = '';
+      _hasTypedInActiveField = false;
+    });
+    _fetchRoutesIfReady();
+  }
+
+  Future<void> _pickOnMap(String field) async {
+    FocusScope.of(context).unfocus();
+    final initial = field == 'from'
+        ? (_fromPoint ?? _userGps?.point ?? _toPoint ?? const LatLng(31.5497, 74.3436))
+        : (_toPoint ?? _userGps?.point ?? _fromPoint ?? const LatLng(31.5497, 74.3436));
+    final picked = await Navigator.push<({LatLng point, String label})>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _MapLocationPickerPage(
+          initialCenter: initial,
+          isStart: field == 'from',
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (field == 'from') {
+        _fromPoint = picked.point;
+        _fromCtrl.text = picked.label;
+      } else {
+        _toPoint = picked.point;
+        _toCtrl.text = picked.label;
+      }
+      _suggestions = [];
+      _activeSearchField = '';
+      _hasTypedInActiveField = false;
     });
     _fetchRoutesIfReady();
   }
@@ -278,15 +343,18 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
     final theme = Theme.of(context);
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
 
-    final matchingShops = widget.allShops.where((shop) {
-      final q = (_activeSearchField == 'from' ? _fromCtrl.text : _toCtrl.text)
-          .trim()
-          .toLowerCase();
-      if (q.isEmpty) return false;
-      return shop.name.toLowerCase().contains(q) ||
-          shop.city.toLowerCase().contains(q) ||
-          shop.address.toLowerCase().contains(q);
-    }).take(4).toList();
+    final matchingShops = !_hasTypedInActiveField
+        ? const <GoldShop>[]
+        : widget.allShops.where((shop) {
+            final q =
+                (_activeSearchField == 'from' ? _fromCtrl.text : _toCtrl.text)
+                    .trim()
+                    .toLowerCase();
+            if (q.isEmpty) return false;
+            return shop.name.toLowerCase().contains(q) ||
+                shop.city.toLowerCase().contains(q) ||
+                shop.address.toLowerCase().contains(q);
+          }).take(4).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -452,30 +520,65 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
                 children: [
                   _buildRoutesView(s, theme, isUrdu),
 
-                  if (_activeSearchField.isNotEmpty &&
-                      (_searchingPlaces ||
-                          _suggestions.isNotEmpty ||
-                          matchingShops.isNotEmpty ||
-                          widget.userGps != null))
+                  if (_activeSearchField.isNotEmpty)
                     Positioned.fill(
                       child: Container(
                         color: theme.scaffoldBackgroundColor,
                         child: ListView(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           children: [
-                            if (_activeSearchField == 'from' && widget.userGps != null)
-                              ListTile(
-                                leading: const CircleAvatar(
-                                  backgroundColor: Colors.blueAccent,
-                                  radius: 16,
-                                  child: Icon(Icons.my_location_rounded,
-                                      size: 18, color: Colors.white),
-                                ),
-                                title: Text(s.yourLocationLabel,
-                                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                                subtitle: const Text('Current GPS position'),
-                                onTap: _selectCurrentGpsAsFrom,
+                            ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: Colors.blueAccent,
+                                radius: 16,
+                                child: _locatingGps
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.my_location_rounded,
+                                        size: 18, color: Colors.white),
                               ),
+                              title: Text(s.yourLocationLabel,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                              subtitle: Text(
+                                isUrdu
+                                    ? 'موجودہ GPS مقام'
+                                    : 'Current GPS position',
+                              ),
+                              onTap: _locatingGps
+                                  ? null
+                                  : () => _selectCurrentGpsAsField(
+                                      _activeSearchField),
+                            ),
+                            ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor:
+                                    AppColors.maroon.withAlpha(30),
+                                radius: 16,
+                                child: const Icon(Icons.map_outlined,
+                                    size: 18, color: AppColors.maroon),
+                              ),
+                              title: Text(
+                                isUrdu
+                                    ? 'نقشے پر مقام منتخب کریں'
+                                    : 'Choose on map',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              subtitle: Text(
+                                isUrdu
+                                    ? 'پن رکھنے کے لیے نقشہ گھمائیں'
+                                    : 'Move the map to drop a pin',
+                              ),
+                              onTap: () => _pickOnMap(_activeSearchField),
+                            ),
+                            const Divider(height: 8),
                             if (_searchingPlaces)
                               const Padding(
                                 padding: EdgeInsets.all(16.0),
@@ -904,6 +1007,173 @@ class _DirectionsScreenState extends State<DirectionsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Full-screen crosshair map picker for choosing a custom start or destination
+/// point directly on the map (Google Maps "Choose on map" style).
+class _MapLocationPickerPage extends StatefulWidget {
+  const _MapLocationPickerPage({
+    required this.initialCenter,
+    required this.isStart,
+  });
+
+  final LatLng initialCenter;
+  final bool isStart;
+
+  @override
+  State<_MapLocationPickerPage> createState() => _MapLocationPickerPageState();
+}
+
+class _MapLocationPickerPageState extends State<_MapLocationPickerPage> {
+  final _mapController = MapController();
+  late LatLng _center = widget.initialCenter;
+  Timer? _debounce;
+  bool _resolving = false;
+  String _address = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve(_center);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _onPositionChanged(MapCamera camera) {
+    _center = camera.center;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _resolve(_center);
+    });
+  }
+
+  Future<void> _resolve(LatLng point) async {
+    setState(() => _resolving = true);
+    final res = await ShopService.instance
+        .reverseGeocode(point.latitude, point.longitude);
+    if (!mounted) return;
+    setState(() {
+      _resolving = false;
+      _address = res.address.isNotEmpty ? res.address : res.city;
+    });
+  }
+
+  void _confirm() {
+    final fallback =
+        '${_center.latitude.toStringAsFixed(4)}, ${_center.longitude.toStringAsFixed(4)}';
+    Navigator.of(context).pop((
+      point: _center,
+      label: _address.isNotEmpty ? _address : fallback,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    final title = widget.isStart
+        ? (isUrdu ? 'روانگی کا مقام منتخب کریں' : 'Choose start location')
+        : (isUrdu ? 'منزل منتخب کریں' : 'Choose destination');
+    final pinColor = widget.isStart ? Colors.green.shade700 : AppColors.maroon;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: widget.initialCenter,
+              initialZoom: 14.5,
+              onPositionChanged: (camera, _) => _onPositionChanged(camera),
+            ),
+            children: [
+              ...buildBaseTileLayers(defaultMapStyle(theme.brightness)),
+            ],
+          ),
+          // Fixed center crosshair pin
+          IgnorePointer(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 36),
+                child: Icon(
+                  Icons.location_on_rounded,
+                  size: 46,
+                  color: pinColor,
+                  shadows: const [
+                    Shadow(color: Colors.black38, blurRadius: 8),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Bottom confirmation card
+          Positioned(
+            left: 14,
+            right: 14,
+            bottom: 18,
+            child: SafeArea(
+              top: false,
+              child: Material(
+                elevation: 6,
+                borderRadius: BorderRadius.circular(16),
+                color: theme.colorScheme.surface,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.place_rounded, color: pinColor, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _resolving
+                                  ? (isUrdu
+                                      ? 'پتہ تلاش کیا جا رہا ہے...'
+                                      : 'Finding address...')
+                                  : (_address.isNotEmpty
+                                      ? _address
+                                      : '${_center.latitude.toStringAsFixed(4)}, ${_center.longitude.toStringAsFixed(4)}'),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _confirm,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(
+                          isUrdu ? 'یہ مقام استعمال کریں' : 'Use this location',
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.maroon,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

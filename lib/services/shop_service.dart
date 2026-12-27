@@ -16,11 +16,15 @@ class UserGpsLocation {
     required this.latitude,
     required this.longitude,
     required this.accuracyMeters,
+    this.heading,
   });
 
   final double latitude;
   final double longitude;
   final double accuracyMeters;
+
+  /// Direction of travel / heading in degrees clockwise from true north (0..360).
+  final double? heading;
 
   LatLng get point => LatLng(latitude, longitude);
 }
@@ -192,6 +196,12 @@ class ShopService {
           latitude: pos.latitude,
           longitude: pos.longitude,
           accuracyMeters: pos.accuracy,
+          heading: (pos.heading.isFinite &&
+                  pos.heading >= 0 &&
+                  pos.heading <= 360 &&
+                  (pos.heading > 0 || pos.speed >= 0.5))
+              ? pos.heading
+              : null,
         );
       } catch (_) {
         final last = await Geolocator.getLastKnownPosition();
@@ -200,6 +210,12 @@ class ShopService {
           latitude: last.latitude,
           longitude: last.longitude,
           accuracyMeters: last.accuracy,
+          heading: (last.heading.isFinite &&
+                  last.heading >= 0 &&
+                  last.heading <= 360 &&
+                  (last.heading > 0 || last.speed >= 0.5))
+              ? last.heading
+              : null,
         );
       }
     } catch (_) {
