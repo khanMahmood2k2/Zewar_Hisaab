@@ -16,6 +16,53 @@ class AppStrings {
 
   String rs(double v) => isUrdu ? 'روپے ${v.round()}' : 'Rs ${v.round()}';
 
+  String money(double value) {
+    final cents = (value.abs() * 100).round();
+    final digits = (cents ~/ 100).toString().replaceAllMapped(
+      RegExp(r'\d(?=(\d{3})+$)'), (m) => '${m[0]},');
+    final fraction = cents % 100 == 0 ? '' : '.${(cents % 100).toString().padLeft(2, '0')}';
+    return "${isUrdu ? 'روپے' : 'Rs'} ${value < 0 && cents != 0 ? '−' : ''}$digits$fraction";
+  }
+
+  String get editProfile => _t('Edit profile', 'پروفائل تبدیل کریں');
+  String get changePassword => _t('Change password', 'پاس ورڈ تبدیل کریں');
+  String get currentPassword => _t('Current password', 'موجودہ پاس ورڈ');
+  String get newPassword => _t('New password', 'نیا پاس ورڈ');
+  String get confirmPassword => _t('Confirm new password', 'نیا پاس ورڈ دوبارہ لکھیں');
+  String get passwordMismatch => _t('New passwords do not match.', 'نئے پاس ورڈ ایک جیسے نہیں ہیں۔');
+  String get needPassword => _t('Enter your current password.', 'موجودہ پاس ورڈ درج کریں۔');
+  String get profileSaved => _t('Profile updated', 'پروفائل تبدیل ہو گئی');
+  String get signInAgain => _t('Password changed. Sign in with your new password.', 'پاس ورڈ تبدیل ہوگیا۔ نئے پاس ورڈ سے سائن ان کریں۔');
+  String get saveChanges => _t('Save changes', 'تبدیلیاں محفوظ کریں');
+  String get editBill => _t('Edit bill', 'بل تبدیل کریں');
+  String get newBill => _t('New bill', 'نیا بل');
+  String get breakdown => _t('Bill breakdown', 'بل کی تفصیل');
+  String get grams => _t('Grams', 'گرام');
+  String get charges => _t('Charges & extras', 'اضافی اخراجات');
+  String get flatMaking => _t('Making charges (Rs)', 'بنوائی (روپے)');
+  String get useNetWeight => _t('Use the gold weight without stones. Percentages apply to the gold value.', 'نگینوں کے بغیر سونے کا وزن لکھیں۔ فیصد کا حساب سونے کی قیمت پر ہے۔');
+  String get invalidBill => _t('Check the weight and rate. Both must be positive. Enter valid, non-negative charges.', 'وزن اور ریٹ صفر سے زیادہ ہوں۔ تمام اخراجات درست اور غیر منفی درج کریں۔');
+  String get invalidValue => _t('Check value', 'درست کریں');
+  String get legacyBill => _t('This older bill only saved the summary. Edit the original total directly or enter the historical rate and charges to recalculate.', 'اس پرانے بل کا صرف خلاصہ محفوظ ہے۔ کل رقم تبدیل کریں یا اصل ریٹ اور اخراجات درج کرکے دوبارہ حساب کریں۔');
+  String get recalculate => _t('Enter full breakdown', 'مکمل تفصیل درج کریں');
+  String get printedTotal => _t('Shop total', 'دکان کا کل بل');
+  String get sameBill => _t('The totals match', 'دونوں رقوم برابر ہیں');
+  String billDifference(double delta) => delta == 0 ? sameBill : delta > 0
+      ? _t('Shop total is ${money(delta)} higher', 'دکان کا بل ${money(delta)} زیادہ ہے')
+      : _t('Shop total is ${money(-delta)} lower', 'دکان کا بل ${money(-delta)} کم ہے');
+  String get reviewScan => _t('Review the weight, purity and charges before calculating. Missing fields need your input.', 'حساب سے پہلے وزن، قیراط اور اخراجات دیکھیں اور خالی خانے پُر کریں۔');
+  String get deleteBill => _t('Delete this bill?', 'یہ بل حذف کریں؟');
+  String get failedSave => _t('Could not save changes. Please try again.', 'تبدیلیاں محفوظ نہیں ہو سکیں۔ دوبارہ کوشش کریں۔');
+  String get pendingUpload => _t('Saved on this phone. Use Backup & Sync to retry.', 'فون پر محفوظ ہے۔ بیک اپ اور سنک سے دوبارہ کوشش کریں۔');
+  String importBills(int count) => _t('Add $count offline bills to this account', '$count آف لائن بل اس اکاؤنٹ میں شامل کریں');
+  String get searchBills => _t('Search by shop name', 'دکان کے نام سے تلاش کریں');
+  String get noMatchingBills => _t('No matching bills', 'کوئی بل نہیں ملا');
+  String get savedTitle => _t('Saved bills', 'محفوظ بل');
+  String get goldPerTola => _t('24K gold · per tola', '۲۴ قیراط سونا فی تولہ');
+  String get fullMap => _t('Expand map', 'نقشہ بڑا کریں');
+  String get showShops => _t('Show shops', 'دکانیں دیکھیں');
+  String get clearFilters => _t('Clear filters', 'فلٹر ہٹائیں');
+
   // Common
   String get appTitle => _t('Zewar Hisaab', 'زیور حساب');
   String get languageToggleLabel => isUrdu ? 'EN' : 'اردو';
@@ -73,6 +120,7 @@ class AppStrings {
         'پاکستان کے تازہ ریٹ حاصل کرنے کے لیے ریفریش کریں',
       );
   String get rateCachedTag => _t('Saved rate', 'محفوظ ریٹ');
+  String get rateSpotTag => _t('Spot estimate', 'عالمی قیمت کا تخمینہ');
   String get rateLiveTag => _t('Sarafa Bazaar', 'صرافہ بازار ریٹ');
   String get ratePbTag => _t('Daily Sarafa rate', 'یومیہ صرافہ ریٹ');
   String get viewAllRates =>
@@ -154,8 +202,8 @@ class AppStrings {
   String get sameTotal =>
       _t('Both shops have the same total.', 'دونوں دکانوں کی کل قیمت برابر ہے۔');
   String cheaperBy(String winner, double savings) => _t(
-        '$winner is cheaper by ${rs(savings)}',
-        '$winner میں ${rs(savings)} کم قیمت ہے',
+        '$winner is cheaper by ${savings < 1 ? money(savings) : rs(savings)}',
+        '$winner میں ${savings < 1 ? money(savings) : rs(savings)} کم قیمت ہے',
       );
 
   // Chat & Report
@@ -370,7 +418,7 @@ class AppStrings {
         'نقشے پر دکانیں دیکھیں، ریٹنگ اور جائزے پڑھیں',
       );
   String get searchShopsHint =>
-      _t('Search shop, bazaar or city...', 'دکان، بازار یا شہر تلاش کریں...');
+      _t('Shop, bazaar or city', 'دکان، بازار یا شہر تلاش کریں...');
   String get allCitiesLabel => _t('All', 'تمام');
   String get mapViewLabel => _t('Map view', 'نقشہ دیکھیں');
   String get listViewLabel => _t('List view', 'فہرست دیکھیں');
@@ -424,6 +472,105 @@ class AppStrings {
         'Could not load reviews right now. Pull or tap refresh.',
         'جائزے لوڈ نہیں ہو سکے۔ دوبارہ ریفریش کریں۔',
       );
+  String get mapLayersTooltip => _t('Map style & layers', 'نقشے کا انداز');
+  String get layerModern => _t('Modern', 'جدید');
+  String get layerStandard => _t('Detailed', 'تفصیلی');
+  String get layerSatellite => _t('Satellite', 'سیٹلائٹ');
+  String get layerDark => _t('Night', 'رات');
+  String get myLocationTooltip => _t('My location', 'میرا مقام');
+  String get locatingMsg =>
+      _t('Finding your GPS location...', 'آپ کا مقام تلاش کیا جا رہا ہے...');
+  String get locationUnavailableMsg => _t(
+        'GPS unavailable. Enable location permission for exact distance & routes.',
+        'مقام دستیاب نہیں۔ درست فاصلہ اور راستہ دیکھنے کے لیے لوکیشن اجازت دیں۔',
+      );
+  String get useMyGpsButton => _t('Use my GPS', 'میرا GPS');
+  String get sortNearest => _t('Nearest', 'قریب ترین');
+  String get sortTopRated => _t('Top rated', 'اعلیٰ ریٹنگ');
+  String get filterFourPlus => '4.0★+';
+  String get filterHasPhone => _t('Has phone', 'فون نمبر');
+  String get scanAreaButton =>
+      _t('Search this area', 'اس علاقے میں تلاش کریں');
+  String get scanningAreaLabel => _t('Scanning area...', 'تلاش جاری ہے...');
+  String discoveredShopsMsg(int count) => count > 0
+      ? _t(
+          'Found $count more shop${count == 1 ? "" : "s"} in this area!',
+          'اس علاقے میں مزید $count دکانیں ملیں!',
+        )
+      : _t(
+          'All mapped shops in this area are already shown.',
+          'اس علاقے کی تمام دکانیں پہلے سے موجود ہیں۔',
+        );
+  String get placesInPakistanHeading =>
+      _t('Places & Streets', 'مقامات اور بازار');
+  String get directionsButton => _t('Directions', 'راستہ');
+  String get routePreviewButton => _t('Route', 'روٹ');
+  String get navigateGoogleMaps =>
+      _t('Start in Google Maps', 'گوگل میپس میں نیویگیٹ کریں');
+  String get openInGoogleMaps =>
+      _t('Open in Google Maps', 'گوگل میپس میں کھولیں');
+  String get drivingModeLabel => _t('Drive', 'گاڑی');
+  String get walkingModeLabel => _t('Walk', 'پیدل');
+  String get clearRouteTooltip => _t('Clear route', 'روٹ ہٹائیں');
+  String get callShopButton => _t('Call', 'کال');
+  String get copyAddressButton => _t('Copy', 'کاپی');
+  String get copiedAddressMsg =>
+      _t('Shop details copied to clipboard', 'دکان کی تفصیلات کاپی ہو گئیں');
+  String awaySuffix(String dist) => _t('$dist away', '$dist دور');
+  String get moveMapToPinPrompt => _t(
+        'Pan & zoom the map to place the crosshair right on the shop',
+        'نشان کو دکان کے عین اوپر لانے کے لیے نقشہ حرکت دیں',
+      );
+  String get confirmPinLocationButton =>
+      _t('Confirm location', 'مقام منتخب کریں');
+  String get detectingAddressLabel =>
+      _t('Detecting street address...', 'پتہ معلوم کیا جا رہا ہے...');
+  String get resetNorthTooltip => _t('Reset North', 'شمال سیدھا کریں');
+  String get ratingBreakdownLabel =>
+      _t('Rating breakdown', 'ریٹنگ کی تفصیل');
+
+  // Directions & live navigation
+  String get yourLocationLabel => _t('Your location', 'آپ کا مقام');
+  String get chooseStartHint =>
+      _t('Choose starting point', 'شروع کا مقام منتخب کریں');
+  String get searchStartHint =>
+      _t('Search a place, street or area', 'جگہ، سڑک یا علاقہ تلاش کریں');
+  String get swapTooltip =>
+      _t('Swap start and destination', 'آغاز اور منزل بدلیں');
+  String get bikeModeLabel => _t('Bike', 'سائیکل');
+  String get startNavButton => _t('Start', 'شروع');
+  String get stepsButton => _t('Steps', 'مراحل');
+  String get fastestRouteLabel =>
+      _t('Fastest route', 'تیز ترین راستہ');
+  String viaRoad(String road) => _t('via $road', '$road کے راستے');
+  String arriveAtLabel(String time) => _t('Arrive $time', 'پہنچیں $time');
+  String get trafficNote => _t(
+        'Includes typical city traffic',
+        'شہر کے عام ٹریفک کے ساتھ',
+      );
+  String get estimateNote => _t(
+        'Approximate – road data unavailable',
+        'تخمینہ – سڑک کا ڈیٹا دستیاب نہیں',
+      );
+  String get alternativeRouteLabel => _t('Alternative', 'متبادل');
+  String get reroutingLabel => _t('Rerouting...', 'نیا راستہ...');
+  String get thenLabel => _t('Then', 'پھر');
+  String get exitNavTooltip => _t('Exit navigation', 'نیویگیشن بند');
+  String get recenterButton => _t('Re-centre', 'واپس مرکز');
+  String get arrivedTitle =>
+      _t('You have arrived', 'آپ پہنچ گئے');
+  String get startNeedsGps => _t(
+        'Turn on location to start live navigation.',
+        'لائیو نیویگیشن کے لیے لوکیشن آن کریں۔',
+      );
+  String get startFromYouOnly => _t(
+        'Live navigation starts from your location.',
+        'لائیو نیویگیشن آپ کے مقام سے شروع ہوتی ہے۔',
+      );
+  String get loadingShopsHere =>
+      _t('Finding shops here...', 'یہاں دکانیں تلاش ہو رہی ہیں...');
+  String get noRouteFound =>
+      _t('No route found', 'کوئی راستہ نہیں ملا');
 
   // Bill & Quote Scanner (Photo / PDF)
   String get scanBillTitle => _t('Scan bill (Photo / PDF)', 'بل اسکین کریں (تصویر / PDF)');

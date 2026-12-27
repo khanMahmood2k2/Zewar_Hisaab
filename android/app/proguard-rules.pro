@@ -8,6 +8,7 @@
 -keep class * extends androidx.work.Worker { *; }
 -keep class * extends androidx.work.ListenableWorker { *; }
 
-# Keep Google Mobile Ads & Play Billing reflection targets.
+# Keep Google Mobile Ads, Play Services Location & Play Billing reflection targets.
 -keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.gms.location.** { *; }
 -keep class com.android.billingclient.** { *; }
